@@ -244,7 +244,6 @@ class _AppGateState extends State<AppGate> {
         if (_welcomePending)
           Positioned.fill(
             child: WelcomeOverlay(
-              colors: colors,
               name: user!.displayName,
               onDone: () {
                 if (mounted) setState(() => _welcomePending = false);
@@ -283,10 +282,15 @@ class _SplashLoadingState extends State<_SplashLoading> with SingleTickerProvide
 
   @override
   Widget build(BuildContext context) {
-    final colors = widget.colors;
+    // Same navy as the logo and the welcome intro, so the hand-over between
+    // them is seamless.
     return Scaffold(
-      backgroundColor: colors.bg,
-      body: Center(
+      backgroundColor: const Color(0xFF070E24),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(center: Alignment(0, -0.1), radius: 1.0, colors: [Color(0xFF0E2560), Color(0xFF070E24)]),
+        ),
+        alignment: Alignment.center,
         child: FadeTransition(
           opacity: _fade,
           child: ScaleTransition(
@@ -294,11 +298,9 @@ class _SplashLoadingState extends State<_SplashLoading> with SingleTickerProvide
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const AppLogo(size: 96),
-                const SizedBox(height: 16),
-                Text('إدارة بطاقاتك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: colors.text)),
-                const SizedBox(height: 24),
-                SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: colors.gold)),
+                const AppLogo(size: 150),
+                const SizedBox(height: 28),
+                const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFFE1C169))),
               ],
             ),
           ),

@@ -386,19 +386,13 @@ Widget fadeSlideTransition(Widget child, Animation<double> animation) {
   );
 }
 
-/// The app logo. A plain placeholder until the new logo image is added.
+/// The app logo (transparent corners, so it sits on any background).
 class AppLogo extends StatelessWidget {
   final double size;
   const AppLogo({super.key, this.size = 96});
 
   @override
   Widget build(BuildContext context) {
-    const gold = Color(0xFFD4AF37);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withValues(alpha: 0.12), border: Border.all(color: gold, width: 2)),
-      child: Icon(Icons.credit_card, size: size * 0.5, color: gold),
-    );
+    return Image.asset('assets/images/logo.png', width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
   }
 }

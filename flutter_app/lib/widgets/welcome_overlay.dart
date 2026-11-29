@@ -2,42 +2,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-import 'common.dart';
+/// Brand colours taken from the logo.
+const _navyDeep = Color(0xFF070E24);
+const _navy = Color(0xFF0E2560);
+const _gold = Color(0xFFE1C169);
 
-/// Full-screen welcome shown once each time the user enters the app: the logo
-/// pops in while a gold ring draws around it, the greeting is written in
-/// beneath it, then everything fades away to reveal the home screen.
+/// Full-screen welcome shown each time the user enters the app, in the style
+/// of a brand intro: the logo's gold card badge pops in alone, the rest of
+/// the logo unfolds out of it, the greeting is written in, then the logo folds
+/// back into the badge and the whole screen fades away to the home screen.
 /// Tapping anywhere skips it.
 class WelcomeOverlay extends StatefulWidget {
-  final AppColors colors;
   final String? name;
   final VoidCallback onDone;
-  const WelcomeOverlay({super.key, required this.colors, required this.name, required this.onDone});
+  const WelcomeOverlay({super.key, required this.name, required this.onDone});
 
   @override
   State<WelcomeOverlay> createState() => _WelcomeOverlayState();
 }
 
 class _WelcomeOverlayState extends State<WelcomeOverlay> with SingleTickerProviderStateMixin {
-  static const _total = Duration(milliseconds: 2600);
+  static const _total = Duration(milliseconds: 3200);
+  static const _logoSize = 230.0;
+
+  // Where the gold card badge sits inside the logo image (fractions of its size).
+  static const _badgeCenter = Offset(0.5, 0.75);
+  static const _badgeRadius = 0.13;
+  static const _fullRadius = 0.82;
 
   late final AnimationController _c = AnimationController(vsync: this, duration: _total);
-
-  // Timeline (fractions of the 2.6s run).
-  late final Animation<double> _logoScale = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.2, end: 1.12).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 70),
-    TweenSequenceItem(tween: Tween(begin: 1.12, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 30),
-  ]).animate(CurvedAnimation(parent: _c, curve: const Interval(0.0, 0.32)));
-  late final Animation<double> _logoTurn =
-      Tween(begin: -0.35, end: 0.0).animate(CurvedAnimation(parent: _c, curve: const Interval(0.0, 0.32, curve: Curves.easeOutBack)));
-  late final Animation<double> _logoFade = CurvedAnimation(parent: _c, curve: const Interval(0.0, 0.15, curve: Curves.easeOut));
-  late final Animation<double> _ring = CurvedAnimation(parent: _c, curve: const Interval(0.12, 0.5, curve: Curves.easeInOutCubic));
-  late final Animation<double> _glow = CurvedAnimation(parent: _c, curve: const Interval(0.45, 0.65, curve: Curves.easeOut));
-  late final Animation<double> _title = CurvedAnimation(parent: _c, curve: const Interval(0.35, 0.62, curve: Curves.easeOut));
-  late final Animation<double> _subtitle = CurvedAnimation(parent: _c, curve: const Interval(0.5, 0.75, curve: Curves.easeOut));
-  late final Animation<double> _exit = CurvedAnimation(parent: _c, curve: const Interval(0.86, 1.0, curve: Curves.easeIn));
-
   bool _done = false;
 
   @override
@@ -53,7 +46,7 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with SingleTickerProvid
   }
 
   void _skip() {
-    if (_c.value < 0.86) _c.animateTo(1.0, duration: const Duration(milliseconds: 260)).whenComplete(_finish);
+    if (_c.value < 0.9) _c.animateTo(1.0, duration: const Duration(milliseconds: 250)).whenComplete(_finish);
   }
 
   @override
@@ -62,9 +55,21 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with SingleTickerProvid
     super.dispose();
   }
 
+  double _seg(double t, double a, double b, [Curve curve = Curves.linear]) =>
+      curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+
+  /// Radius of the visible part of the logo, as a fraction of its size.
+  double _revealRadius(double t) {
+    if (t < 0.15) return _badgeRadius * _seg(t, 0.0, 0.15, Curves.easeOutBack);
+    if (t < 0.24) return _badgeRadius;
+    if (t < 0.50) return _badgeRadius + (_fullRadius - _badgeRadius) * _seg(t, 0.24, 0.50, Curves.easeInOutCubic);
+    if (t < 0.74) return _fullRadius;
+    if (t < 0.88) return _fullRadius - (_fullRadius - _badgeRadius) * _seg(t, 0.74, 0.88, Curves.easeInOutCubic);
+    return _badgeRadius;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = widget.colors;
     final name = (widget.name ?? '').trim();
     final greeting = name.isEmpty ? 'أهلاً بك' : 'أهلاً بك، ${name.split(' ').first}';
     return GestureDetector(
@@ -73,65 +78,52 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with SingleTickerProvid
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {
-          final exit = _exit.value;
+          final t = _c.value;
+          final r = _revealRadius(t);
+          // 0 while only the badge shows, 1 while the full logo is unfolded.
+          final unfold = _seg(t, 0.24, 0.50, Curves.easeInOutCubic) * (1 - _seg(t, 0.74, 0.88, Curves.easeInOutCubic));
+          final badgePulse = 1 + 0.08 * math.sin(math.pi * _seg(t, 0.15, 0.24));
+          final scale = (0.92 + 0.08 * _seg(t, 0.24, 0.50, Curves.easeOutCubic)) * badgePulse;
+          final greet = _seg(t, 0.42, 0.62, Curves.easeOut) * (1 - _seg(t, 0.72, 0.80));
+          final out = _seg(t, 0.88, 1.0, Curves.easeIn);
+
           return Opacity(
-            opacity: 1 - exit,
+            opacity: 1 - out,
             child: Container(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.2),
-                  radius: 1.1,
-                  colors: [Color.lerp(colors.bg, colors.gold, 0.10 * _glow.value)!, colors.bg],
-                ),
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(center: Alignment(0, -0.1), radius: 1.0, colors: [_navy, _navyDeep]),
               ),
               child: Center(
-                child: Transform.scale(
-                  scale: 1 + 0.06 * exit,
+                child: Transform.translate(
+                  // While it is alone, the badge sits at the centre of the
+                  // screen; the unfolded logo and greeting are centred together.
+                  // (Badge is 0.25 of the logo below its middle; the greeting
+                  // row below the logo is about 60px tall.)
+                  offset: Offset(0, -(_logoSize * (_badgeCenter.dy - 0.5) - 30) * (1 - unfold)),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
-                        width: 170,
-                        height: 170,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // Soft halo that blooms once the ring closes.
-                            Container(
-                              width: 150,
-                              height: 150,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(color: colors.gold.withValues(alpha: 0.35 * _glow.value), blurRadius: 40, spreadRadius: 4),
-                                ],
-                              ),
-                            ),
-                            CustomPaint(size: const Size(170, 170), painter: _RingPainter(progress: _ring.value, color: colors.gold)),
-                            Opacity(
-                              opacity: _logoFade.value,
-                              child: Transform.rotate(
-                                angle: _logoTurn.value * math.pi,
-                                child: Transform.scale(scale: _logoScale.value, child: const AppLogo(size: 132)),
-                              ),
-                            ),
-                          ],
+                      Transform.scale(
+                        scale: scale * (1 - 0.35 * out),
+                        child: SizedBox(
+                          width: _logoSize,
+                          height: _logoSize,
+                          child: ClipPath(
+                            clipper: _CircleReveal(center: _badgeCenter, radius: r),
+                            child: Image.asset('assets/images/logo.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 26),
-                      _Reveal(
-                        value: _title.value,
-                        child: Text(greeting,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: colors.text)),
-                      ),
-                      const SizedBox(height: 8),
                       Opacity(
-                        opacity: _subtitle.value,
+                        opacity: greet,
                         child: Transform.translate(
-                          offset: Offset(0, 10 * (1 - _subtitle.value)),
-                          child: Text('إدارة بطاقاتك',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.gold, letterSpacing: 0.3)),
+                          offset: Offset(0, 12 * (1 - greet)),
+                          child: Text(
+                            greeting,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: _gold),
+                          ),
                         ),
                       ),
                     ],
@@ -146,51 +138,19 @@ class _WelcomeOverlayState extends State<WelcomeOverlay> with SingleTickerProvid
   }
 }
 
-/// Writes the child in from right to left (Arabic reading order) with a soft edge.
-class _Reveal extends StatelessWidget {
-  final double value;
-  final Widget child;
-  const _Reveal({required this.value, required this.child});
+/// Circular window onto the logo, centred on the gold card badge.
+class _CircleReveal extends CustomClipper<Path> {
+  final Offset center;
+  final double radius;
+  const _CircleReveal({required this.center, required this.radius});
 
   @override
-  Widget build(BuildContext context) {
-    if (value <= 0) return Opacity(opacity: 0, child: child);
-    if (value >= 1) return child;
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => LinearGradient(
-        begin: Alignment.centerRight,
-        end: Alignment.centerLeft,
-        colors: const [Colors.white, Colors.white, Colors.transparent],
-        stops: [0, value, math.min(1, value + 0.12)],
-      ).createShader(rect),
-      child: Transform.translate(offset: Offset(0, 6 * (1 - value)), child: child),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  _RingPainter({required this.progress, required this.color});
+  Path getClip(Size size) => Path()
+    ..addOval(Rect.fromCircle(
+      center: Offset(center.dx * size.width, center.dy * size.height),
+      radius: math.max(0, radius) * size.width,
+    ));
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        startAngle: -math.pi / 2,
-        endAngle: 3 * math.pi / 2,
-        colors: [color.withValues(alpha: 0.2), color, color],
-        stops: const [0, 0.6, 1],
-      ).createShader(rect);
-    canvas.drawArc(rect.deflate(4), -math.pi / 2, 2 * math.pi * progress, false, paint);
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.progress != progress || old.color != color;
+  bool shouldReclip(_CircleReveal old) => old.radius != radius || old.center != center;
 }
