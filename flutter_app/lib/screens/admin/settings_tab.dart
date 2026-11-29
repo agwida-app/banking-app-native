@@ -9,8 +9,8 @@ import '../../widgets/common.dart';
 import '../../widgets/price_tag.dart';
 import 'admin_common.dart';
 
-/// Owner controls: price, discount, trial, payments, phone verification,
-/// device limit, support number. Saved to Firestore `config/app`; the app
+/// Owner controls: price (0 = free), discount, trial, device limit, support
+/// number. Saved to Firestore `config/app`; the app
 /// and the server read it from there (the server charges this price).
 class AdminSettingsTab extends StatefulWidget {
   const AdminSettingsTab({super.key});
@@ -27,8 +27,6 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
   bool discountEnabled = false;
   DateTime? discountEndsAt;
   int trialDays = 3;
-  bool paymentsEnabled = false;
-  bool phoneVerification = true;
   int maxDevices = 7;
   bool loaded = false;
   bool saving = false;
@@ -57,8 +55,6 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
       discountEnabled = c.discountEnabled;
       discountEndsAt = c.discountEndsAt;
       trialDays = c.trialDays;
-      paymentsEnabled = c.paymentsEnabled;
-      phoneVerification = c.phoneVerification;
       maxDevices = c.maxDevices;
       loaded = true;
     });
@@ -79,8 +75,8 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
   AppConfig? _draft() {
     final price = double.tryParse(priceCtrl.text.trim());
     final sale = double.tryParse(saleCtrl.text.trim());
-    if (price == null || price < 1 || price > 10000) return null;
-    if (discountEnabled && (sale == null || sale < 1 || sale >= price)) return null;
+    if (price == null || !AppConfig.validPrice(price)) return null;
+    if (discountEnabled && (sale == null || !AppConfig.validPrice(sale) || sale >= price)) return null;
     return AppConfig(
       price: price,
       discountEnabled: discountEnabled,
@@ -88,8 +84,6 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
       discountLabel: labelCtrl.text.trim().isEmpty ? 'عرض خاص' : labelCtrl.text.trim(),
       discountEndsAt: discountEndsAt,
       trialDays: trialDays,
-      paymentsEnabled: paymentsEnabled,
-      phoneVerification: phoneVerification,
       maxDevices: maxDevices,
       whatsapp: whatsappCtrl.text.replaceAll(RegExp(r'\D'), ''),
     );
@@ -98,7 +92,9 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
   Future<void> _save() async {
     final d = _draft();
     if (d == null) {
-      setState(() => err = discountEnabled ? 'سعر التخفيض يجب أن يكون أقل من السعر الأصلي (ولا يقل عن 1 د.ل)' : 'أدخل سعراً صحيحاً (1 د.ل على الأقل)');
+      setState(() => err = discountEnabled
+          ? 'سعر التخفيض يجب أن يكون أقل من السعر الأصلي: 0 (مجاني) أو 1 د.ل فأكثر'
+          : 'أدخل سعراً صحيحاً: 0 للمجاني، أو 1 د.ل فأكثر');
       return;
     }
     if (d.whatsapp.length < 9) {
@@ -139,10 +135,10 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
       children: [
         _section(colors, Icons.sell_outlined, 'سعر الاشتراك السنوي', [
-          _numField(colors, 'السعر (د.ل)', priceCtrl),
+          _numField(colors, 'السعر (د.ل) — 0 يعني مجاني', priceCtrl),
           _switch(colors, 'تفعيل تخفيض', 'يظهر للعملاء السعر القديم مشطوباً مع علامة التخفيض', discountEnabled, (v) => setState(() => discountEnabled = v)),
           if (discountEnabled) ...[
-            _numField(colors, 'السعر بعد التخفيض (د.ل)', saleCtrl),
+            _numField(colors, 'السعر بعد التخفيض (د.ل) — 0 يعني مجاني', saleCtrl),
             ThemedField(label: 'نص علامة التخفيض', controller: labelCtrl, colors: colors, hint: 'عرض خاص، عرض رمضان…', onChanged: (_) => setState(() {})),
             Row(
               children: [
@@ -173,11 +169,7 @@ class _AdminSettingsTabState extends State<AdminSettingsTab> {
         _section(colors, Icons.card_giftcard_outlined, 'التجربة المجانية', [
           _stepper(colors, 'عدد الأيام بعد التسجيل', trialDays, 0, 30, (v) => setState(() => trialDays = v), zeroLabel: 'بدون تجربة'),
         ]),
-        _section(colors, Icons.payments_outlined, 'الدفع داخل التطبيق', [
-          _switch(colors, 'تفعيل الدفع الإلكتروني (Ezone Pay)', 'لا تفعّله قبل إضافة مفتاح Ezone Pay في Vercel', paymentsEnabled, (v) => setState(() => paymentsEnabled = v)),
-        ]),
-        _section(colors, Icons.verified_user_outlined, 'التسجيل والأمان', [
-          _switch(colors, 'تأكيد رقم الهاتف برمز SMS', 'للحسابات الجديدة فقط (عبر رسالة)', phoneVerification, (v) => setState(() => phoneVerification = v)),
+        _section(colors, Icons.devices_other_outlined, 'الأجهزة', [
           _stepper(colors, 'الحد الأقصى للأجهزة لكل اشتراك', maxDevices, 1, 20, (v) => setState(() => maxDevices = v)),
         ]),
         _section(colors, Icons.support_agent_outlined, 'الدعم', [
@@ -274,7 +266,7 @@ class _PreviewPrice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final main = Text('${config.priceText} / سنة', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: colors.gold));
+    final main = Text(config.periodText, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: colors.gold));
     if (!config.hasDiscount) return Center(child: main);
     return Wrap(
       alignment: WrapAlignment.center,

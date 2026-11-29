@@ -23,6 +23,8 @@ class PayNowCard extends StatefulWidget {
 
 class _PayNowCardState extends State<PayNowCard> {
   String? _pendingId;
+  bool _busy = false;
+  String _err = '';
 
   @override
   void initState() {
@@ -38,6 +40,21 @@ class _PayNowCardState extends State<PayNowCard> {
   Future<void> _pay({String? resumeId}) async {
     await openCheckout(context, widget.colors, resumePaymentId: resumeId);
     await _loadPending();
+  }
+
+  /// Price set to 0 by the owner: activate straight away, no payment page.
+  Future<void> _activateFree() async {
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
+    try {
+      await PayApi.create();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تفعيل اشتراكك السنوي مجاناً 🎉')));
+    } catch (e) {
+      if (mounted) setState(() => _err = e is ApiException ? e.message : 'تعذّر التفعيل، حاول بعد قليل');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -69,14 +86,28 @@ class _PayNowCardState extends State<PayNowCard> {
                   ),
                 ),
               const SizedBox(height: 10),
-              if (_pendingId != null) ...[
-                PrimaryButton(label: 'متابعة عملية الدفع', onPressed: () => _pay(resumeId: _pendingId), loading: false, colors: colors),
-                TextButton(
-                  onPressed: () => _pay(),
-                  child: Text('بدء عملية دفع جديدة', style: TextStyle(color: colors.textMuted, fontSize: 12)),
-                ),
-              ] else
-                PrimaryButton(label: 'ادفع الآن', onPressed: () => _pay(), loading: false, colors: colors),
+              if (_err.isNotEmpty) MessageBanner(text: _err),
+              ValueListenableBuilder<AppConfig>(
+                valueListenable: appConfig,
+                builder: (context, cfg, _) {
+                  if (cfg.isFree) {
+                    return PrimaryButton(label: 'تفعيل الاشتراك مجاناً', onPressed: _activateFree, loading: _busy, colors: colors);
+                  }
+                  if (_pendingId != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        PrimaryButton(label: 'متابعة عملية الدفع', onPressed: () => _pay(resumeId: _pendingId), loading: false, colors: colors),
+                        TextButton(
+                          onPressed: () => _pay(),
+                          child: Text('بدء عملية دفع جديدة', style: TextStyle(color: colors.textMuted, fontSize: 12)),
+                        ),
+                      ],
+                    );
+                  }
+                  return PrimaryButton(label: 'ادفع الآن', onPressed: () => _pay(), loading: false, colors: colors);
+                },
+              ),
             ],
           ),
         ),
@@ -229,7 +260,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> with WidgetsBindingObse
       _err = '';
     });
     try {
-      final p = await PayApi.create(methodId: _picked?.id);
+      final p = await PayApi.create(methodId: appConfig.value.isFree ? null : _picked?.id);
+      if (p.free) {
+        if (!mounted) return;
+        HapticFeedback.mediumImpact();
+        setState(() => _stage = _Stage.paid);
+        return;
+      }
       _paymentId = p.paymentId;
       _url = p.url;
       if (!mounted) return;
@@ -393,6 +430,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> with WidgetsBindingObse
           child: ValueListenableBuilder<AppConfig>(
             valueListenable: appConfig,
             builder: (context, cfg, _) {
+              if (cfg.isFree) {
+                return PrimaryButton(label: 'تفعيل الاشتراك مجاناً', onPressed: creating ? null : _start, loading: creating, colors: colors);
+              }
               final ready = _methods != null && (_methods!.isEmpty || _picked != null);
               final label = _picked != null ? 'ادفع ${cfg.priceText} عبر ${_picked!.name}' : 'ادفع ${cfg.priceText}';
               return PrimaryButton(label: label, onPressed: ready && !creating ? _start : null, loading: creating, colors: colors);
@@ -585,9 +625,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> with WidgetsBindingObse
           ),
         ),
         const SizedBox(height: 24),
-        Text('تم الدفع بنجاح', textAlign: TextAlign.center, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: colors.text)),
+        Text(appConfig.value.isFree ? 'تم التفعيل بنجاح' : 'تم الدفع بنجاح', textAlign: TextAlign.center, style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: colors.text)),
         const SizedBox(height: 8),
-        Text('تم تفعيل اشتراكك السنوي، شكراً لك 🎉', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: colors.textSoft)),
+        Text(appConfig.value.isFree ? 'تم تفعيل اشتراكك السنوي مجاناً 🎉' : 'تم تفعيل اشتراكك السنوي، شكراً لك 🎉', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: colors.textSoft)),
         const SizedBox(height: 30),
         PrimaryButton(label: 'متابعة', onPressed: () => Navigator.of(context).pop(true), loading: false, colors: colors),
       ],

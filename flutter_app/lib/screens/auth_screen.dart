@@ -324,8 +324,29 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         Text('إعادة تعيين كلمة المرور', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: colors.gold)),
         const SizedBox(height: 4),
-        Text('سنرسل رابطاً لبريدك الإلكتروني', style: TextStyle(fontSize: 12, color: colors.textMuted)),
+        Text('برمز على رقم هاتفك المسجّل، أو برابط على بريدك', style: TextStyle(fontSize: 12, color: colors.textMuted)),
         const SizedBox(height: 16),
+        PrimaryButton(
+          label: 'استعادة برمز على رقم الهاتف',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PhoneOtpScreen(purpose: PhoneOtpPurpose.reset)),
+          ),
+          loading: false,
+          colors: colors,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Expanded(child: Divider(color: colors.border)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text('أو عبر البريد', style: TextStyle(fontSize: 12, color: colors.textMuted)),
+              ),
+              Expanded(child: Divider(color: colors.border)),
+            ],
+          ),
+        ),
         if (err.isNotEmpty) MessageBanner(text: err),
         if (ok.isNotEmpty) MessageBanner(text: ok, isError: false),
         ThemedField(
@@ -335,23 +356,16 @@ class _AuthScreenState extends State<AuthScreen> {
           hint: 'example@mail.com',
           keyboardType: TextInputType.emailAddress,
         ),
-        PrimaryButton(label: 'إرسال', onPressed: _submitReset, loading: loading, colors: colors),
-        if (appConfig.value.phoneVerification) ...[
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.gold,
-              side: BorderSide(color: colors.border),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PhoneOtpScreen(purpose: PhoneOtpPurpose.reset)),
-            ),
-            icon: const Icon(Icons.sms_outlined, size: 18),
-            label: const Text('استعادة برمز على رقم الهاتف'),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colors.gold,
+            side: BorderSide(color: colors.border),
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
-        ],
+          onPressed: loading ? null : _submitReset,
+          child: const Text('إرسال رابط إلى البريد'),
+        ),
         TextButton(
           onPressed: () => setState(() {
             resetMode = false;

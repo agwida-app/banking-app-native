@@ -15,9 +15,9 @@ import 'app_config.dart';
 final registrationInProgress = ValueNotifier<bool>(false);
 
 
-/// Accounts created from this date must confirm their email (and, when
-/// the owner turned phone verification on, their phone) before using the app. Older accounts are
-/// not interrupted.
+/// Accounts created from this date must confirm their email before using
+/// the app (older accounts are not interrupted). Every account confirms a
+/// phone number once (see AppGate).
 final verificationRequiredSince = DateTime.utc(2026, 11, 29);
 
 bool needsVerification(User user) {

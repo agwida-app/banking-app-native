@@ -19,7 +19,7 @@ class PriceTag extends StatelessWidget {
       valueListenable: appConfig,
       builder: (context, c, _) {
         final main = Text(
-          showPeriod ? '${c.priceText} / سنة' : c.priceText,
+          showPeriod ? c.periodText : c.priceText,
           style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: colors.gold),
         );
         if (!c.hasDiscount) return Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: alignment, children: [main]);

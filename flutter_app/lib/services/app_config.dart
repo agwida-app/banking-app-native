@@ -18,8 +18,6 @@ class AppConfig {
   final DateTime? discountEndsAt;
 
   final int trialDays;
-  final bool paymentsEnabled;
-  final bool phoneVerification;
   final int maxDevices;
 
   /// Support WhatsApp number, international digits only (e.g. 218945888844).
@@ -32,17 +30,21 @@ class AppConfig {
     this.discountLabel = 'عرض خاص',
     this.discountEndsAt,
     this.trialDays = 3,
-    this.paymentsEnabled = false,
-    this.phoneVerification = true,
     this.maxDevices = 7,
     this.whatsapp = '218945888844',
   });
 
   static const defaults = AppConfig();
 
+  /// Prices are 0 (free) or at least 1 LYD (the payment gateway's minimum).
+  static bool validPrice(double v) => v.isFinite && (v == 0 || v >= 1);
+
   /// True while a valid discount is running.
   bool get hasDiscount =>
-      discountEnabled && salePrice > 0 && salePrice < price && (discountEndsAt == null || discountEndsAt!.isAfter(DateTime.now()));
+      discountEnabled && validPrice(salePrice) && salePrice < price && (discountEndsAt == null || discountEndsAt!.isAfter(DateTime.now()));
+
+  /// Nothing to pay right now (price or discount set to 0).
+  bool get isFree => effectivePrice == 0;
 
   /// What the customer pays now.
   double get effectivePrice => hasDiscount ? salePrice : price;
@@ -51,13 +53,16 @@ class AppConfig {
 
   String get whatsappUrl => 'https://wa.me/$whatsapp';
 
-  static String money(double v) => '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)} د.ل';
+  static String money(double v) => v == 0 ? 'مجاناً' : '${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)} د.ل';
 
   String get priceText => money(effectivePrice);
 
+  /// Price with its period, e.g. "79 د.ل / سنة" or "سنة كاملة مجاناً".
+  String get periodText => isFree ? 'سنة كاملة مجاناً' : '$priceText / سنة';
+
   factory AppConfig.fromMap(Map<String, dynamic>? m) {
     if (m == null) return defaults;
-    double d(String k, double def) => (m[k] is num) ? (m[k] as num).toDouble() : def;
+    double d(String k, double def) => (m[k] is num && validPrice((m[k] as num).toDouble())) ? (m[k] as num).toDouble() : def;
     int i(String k, int def, int min, int max) => (m[k] is num) ? (m[k] as num).toInt().clamp(min, max) : def;
     bool b(String k, bool def) => m[k] is bool ? m[k] as bool : def;
     String s(String k, String def) => (m[k] is String && (m[k] as String).trim().isNotEmpty) ? (m[k] as String).trim() : def;
@@ -69,8 +74,6 @@ class AppConfig {
       discountLabel: s('discountLabel', defaults.discountLabel),
       discountEndsAt: ends is Timestamp ? ends.toDate() : null,
       trialDays: i('trialDays', defaults.trialDays, 0, 30),
-      paymentsEnabled: b('paymentsEnabled', defaults.paymentsEnabled),
-      phoneVerification: b('phoneVerification', defaults.phoneVerification),
       maxDevices: i('maxDevices', defaults.maxDevices, 1, 20),
       whatsapp: s('whatsapp', defaults.whatsapp).replaceAll(RegExp(r'\D'), ''),
     );
@@ -83,8 +86,6 @@ class AppConfig {
         'discountLabel': discountLabel,
         'discountEndsAt': discountEndsAt == null ? null : Timestamp.fromDate(discountEndsAt!),
         'trialDays': trialDays,
-        'paymentsEnabled': paymentsEnabled,
-        'phoneVerification': phoneVerification,
         'maxDevices': maxDevices,
         'whatsapp': whatsapp,
       };

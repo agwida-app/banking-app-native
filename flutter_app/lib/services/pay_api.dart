@@ -7,8 +7,11 @@ export 'api_client.dart' show ApiException;
 
 class PaymentStart {
   final String paymentId;
-  final String url;
-  const PaymentStart(this.paymentId, this.url);
+
+  /// Ezone Pay page to open; null when the year was granted for free.
+  final String? url;
+  final bool free;
+  const PaymentStart(this.paymentId, this.url, {this.free = false});
 }
 
 class PayMethod {
@@ -37,6 +40,7 @@ class PayApi {
   /// by the server.
   static Future<PaymentStart> create({int? methodId}) async {
     final d = await apiPost('pay/create', {if (methodId != null) 'methodId': methodId}, withAuth: true);
+    if (d['free'] == true) return PaymentStart(d['paymentId'] as String, null, free: true);
     final start = PaymentStart(d['paymentId'] as String, d['url'] as String);
     await _setPending(start.paymentId);
     return start;

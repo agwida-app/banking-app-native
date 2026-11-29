@@ -79,19 +79,12 @@ class _AppGateState extends State<AppGate> {
       }
     });
     registrationInProgress.addListener(_onRegistrationChanged);
-    appConfig.addListener(_onConfigChanged);
     _initDeepLinks();
   }
 
   bool _emailConfirmed(User u) => u.uid == adminUid || !needsVerification(u) || u.emailVerified;
-  bool _phoneConfirmed(User u) => u.uid == adminUid || !appConfig.value.phoneVerification || !needsVerification(u) || u.phoneNumber != null;
-
-  // The owner may switch phone verification on/off at any time.
-  void _onConfigChanged() {
-    final u = user;
-    if (!mounted || u == null) return;
-    setState(() => _phoneOk = _phoneConfirmed(u));
-  }
+  // Every account (new or old) confirms a phone number once.
+  bool _phoneConfirmed(User u) => u.uid == adminUid || u.phoneNumber != null;
 
   void _onRegistrationChanged() {
     if (mounted) setState(() {});
@@ -144,7 +137,6 @@ class _AppGateState extends State<AppGate> {
   @override
   void dispose() {
     registrationInProgress.removeListener(_onRegistrationChanged);
-    appConfig.removeListener(_onConfigChanged);
     _linkSub?.cancel();
     _authSub?.cancel();
     _subSub?.cancel();
