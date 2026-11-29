@@ -20,7 +20,18 @@ Future<pw.Font> _loadArabicFont() async {
 
 String _fmtDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-String _csvEscape(String v) => '"${v.replaceAll('"', '""')}"';
+final _formulaStart = RegExp(r'^[=@\t\r]');
+final _signedText = RegExp(r'^[+-]');
+final _plainNumber = RegExp(r'^[+-]?[\d\s().-]+$');
+
+/// Quotes a CSV cell and defuses spreadsheet formula injection: Excel/Sheets
+/// run cells that start with = @ (or +/- followed by text) as formulas, so
+/// those get a leading apostrophe. Plain numbers and phone numbers are kept.
+String _csvEscape(String v) {
+  var t = v;
+  if (_formulaStart.hasMatch(t) || (_signedText.hasMatch(t) && !_plainNumber.hasMatch(t))) t = "'$t";
+  return '"${t.replaceAll('"', '""')}"';
+}
 
 Future<File> _writeTextTemp(String name, String content) async {
   final dir = await getTemporaryDirectory();

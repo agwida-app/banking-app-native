@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'legal_screen.dart';
@@ -97,11 +98,25 @@ class _AuthScreenState extends State<AuthScreen> {
           password: passCtrl.text,
         );
       } else {
-        final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: emailCtrl.text.trim(),
-          password: passCtrl.text,
-        );
-        await cred.user?.updateDisplayName(nameCtrl.text.trim());
+        registrationInProgress.value = true;
+        try {
+          final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+            email: emailCtrl.text.trim(),
+            password: passCtrl.text,
+          );
+          final newUser = cred.user;
+          if (newUser != null) {
+            final name = nameCtrl.text.trim();
+            await newUser.updateDisplayName(name);
+            touchProfile(newUser, name: name);
+            try {
+              // Never let a failed trial grant block the sign-up itself.
+              await startFreeTrial(newUser, name).timeout(const Duration(seconds: 10));
+            } catch (_) {}
+          }
+        } finally {
+          registrationInProgress.value = false;
+        }
       }
     } on FirebaseAuthException catch (e) {
       setState(() => err = _errorMessages[e.code] ?? 'حدث خطأ');

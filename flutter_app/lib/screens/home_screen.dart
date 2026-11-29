@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/client.dart';
+import '../models/subscription.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
@@ -19,7 +20,8 @@ import 'settings_screen.dart';
 class HomeScreen extends StatefulWidget {
   final int? subDays;
   final bool isAdmin;
-  const HomeScreen({super.key, this.subDays, required this.isAdmin});
+  final bool isTrial;
+  const HomeScreen({super.key, this.subDays, required this.isAdmin, this.isTrial = false});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -53,8 +55,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = context.watch<ThemeController>();
 
     final pages = [
-      _ClientsAndStatsTab(subDays: widget.subDays, mode: 'clients'),
-      _ClientsAndStatsTab(subDays: widget.subDays, mode: 'stats'),
+      _ClientsAndStatsTab(subDays: widget.subDays, isTrial: widget.isTrial, mode: 'clients'),
+      _ClientsAndStatsTab(subDays: widget.subDays, isTrial: widget.isTrial, mode: 'stats'),
       const ExpensesScreen(embedded: true),
       const SettingsScreen(),
     ];
@@ -232,8 +234,9 @@ class _NavItem extends StatelessWidget {
 
 class _ClientsAndStatsTab extends StatefulWidget {
   final int? subDays;
+  final bool isTrial;
   final String mode; // 'clients' or 'stats'
-  const _ClientsAndStatsTab({this.subDays, required this.mode});
+  const _ClientsAndStatsTab({this.subDays, this.isTrial = false, required this.mode});
 
   @override
   State<_ClientsAndStatsTab> createState() => _ClientsAndStatsTabState();
@@ -341,7 +344,10 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                     const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFB26A00)),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text('اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل مع المسؤول للتجديد',
+                      child: Text(
+                          widget.isTrial
+                              ? 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ $annualPriceText'
+                              : 'اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل معنا للتجديد',
                           style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12), textAlign: TextAlign.center),
                     ),
                   ],

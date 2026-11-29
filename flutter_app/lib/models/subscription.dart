@@ -9,13 +9,34 @@ class SubPlan {
   const SubPlan({required this.id, required this.label, this.months = 0, this.days = 0, required this.price});
 }
 
-const subPlans = [
+/// The only plan that can be sold or granted from now on: one year.
+const annualPlan = SubPlan(id: '1y', label: 'سنة', months: 12, price: 99);
+const subPlans = [annualPlan];
+
+/// Free trial given automatically after registration.
+const trialDays = 3;
+
+/// Display text for the annual price.
+String get annualPriceText => '${annualPlan.price.toStringAsFixed(0)} د.ل / سنة';
+const trialPlanId = 'trial';
+
+/// Plans that were sold before the switch to a single annual plan. Kept only
+/// so existing subscriptions still show a label and count towards revenue.
+const _legacyPlans = [
   SubPlan(id: '7d', label: '7 أيام', days: 7, price: 5),
   SubPlan(id: '1m', label: 'شهر', months: 1, price: 45),
   SubPlan(id: '3m', label: '3 أشهر', months: 3, price: 125),
   SubPlan(id: '6m', label: '6 أشهر', months: 6, price: 250),
   SubPlan(id: '12m', label: '12 شهر', months: 12, price: 475),
 ];
+
+/// Price recorded for a subscription's plan id (0 for trials and gifts).
+double planPrice(String planId) {
+  for (final p in [...subPlans, ..._legacyPlans]) {
+    if (p.id == planId) return p.price;
+  }
+  return 0;
+}
 
 DateTime addPlanDuration(int months, int days) {
   final now = DateTime.now();

@@ -153,13 +153,12 @@ class _StatsTab extends StatelessWidget {
         final expired = activated.where((s) => (s.daysLeft ?? 1) <= 0).length;
         final free = subs.where((s) => s.usedBy == null).length;
 
-        final priceByPlan = {for (final p in subPlans) p.id: p.price};
-        final totalRevenue = activated.fold<double>(0, (sum, s) => sum + (priceByPlan[s.plan] ?? 0));
+                final totalRevenue = activated.fold<double>(0, (sum, s) => sum + planPrice(s.plan));
         final now = DateTime.now();
         final thisMonthRevenue = activated.where((s) {
           final d = s.usedAt?.toDate();
           return d != null && d.year == now.year && d.month == now.month;
-        }).fold<double>(0, (sum, s) => sum + (priceByPlan[s.plan] ?? 0));
+        }).fold<double>(0, (sum, s) => sum + planPrice(s.plan));
 
         final planCounts = <String, int>{};
         for (final s in activated) {
@@ -508,7 +507,7 @@ class _SubsTabState extends State<_SubsTab> {
     final codeCtrl = TextEditingController(text: _genCode());
     final maxClientsCtrl = TextEditingController(text: '500');
     final notesCtrl = TextEditingController();
-    var plan = '1m';
+    var plan = subPlans.first.id;
     var saving = false;
 
     showModalBottomSheet(

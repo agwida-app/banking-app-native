@@ -1,32 +1,21 @@
 import 'dart:async';
-import 'dart:io' show Platform;
-import 'dart:math';
-
 import 'package:app_links/app_links.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'main.dart' show navigatorKey;
+import 'models/subscription.dart' show trialPlanId;
 import 'screens/activation_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/reset_password_confirm_screen.dart';
+import 'services/user_service.dart';
 import 'theme/app_theme.dart';
 
 const adminUid = 'yel5HGeqTfXRUmraIzfZK4XVhrS2';
-
-String _deviceType() => Platform.isIOS ? 'iPhone' : 'Android';
-
-String _generateDeviceId() {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  final rnd = Random.secure();
-  final rand = List.generate(9, (_) => chars[rnd.nextInt(chars.length)]).join();
-  return 'dev_${rand}_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
-}
 
 class AppGate extends StatefulWidget {
   const AppGate({super.key});
@@ -40,6 +29,8 @@ class _AppGateState extends State<AppGate> {
   bool ready = false;
   String? subStatus; // null(loading) | none | expired | active | device_limit
   int? subDays;
+  bool isTrial = false;
+  bool wasTrial = false;
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
@@ -59,10 +50,20 @@ class _AppGateState extends State<AppGate> {
         ready = true;
         subStatus = null;
         subDays = null;
+        isTrial = false;
+        wasTrial = false;
       });
-      if (u != null) _watchSubscription(u);
+      if (u != null) {
+        touchProfile(u);
+        _watchSubscription(u);
+      }
     });
+    registrationInProgress.addListener(_onRegistrationChanged);
     _initDeepLinks();
+  }
+
+  void _onRegistrationChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _initDeepLinks() async {
@@ -86,6 +87,7 @@ class _AppGateState extends State<AppGate> {
 
   @override
   void dispose() {
+    registrationInProgress.removeListener(_onRegistrationChanged);
     _linkSub?.cancel();
     _authSub?.cancel();
     _subSub?.cancel();
@@ -112,12 +114,21 @@ class _AppGateState extends State<AppGate> {
         return;
       }
 
-      final subDoc = snap.docs.first;
+      // A user can hold several subscription documents (trial, then a paid
+      // year, or old plans): the one that lasts longest decides access.
+      DateTime expiryOf(QueryDocumentSnapshot<Map<String, dynamic>> d) =>
+          (d.data()['expiresAt'] as Timestamp?)?.toDate() ?? DateTime(9999);
+      final docs = snap.docs.toList()..sort((a, b) => expiryOf(b).compareTo(expiryOf(a)));
+      final subDoc = docs.first;
       final data = subDoc.data();
       final expTs = data['expiresAt'] as Timestamp?;
       final exp = expTs?.toDate();
       final days = exp == null ? null : (exp.difference(DateTime.now()).inHours / 24).ceil();
-      setState(() => subDays = days);
+      setState(() {
+        subDays = days;
+        isTrial = data['plan'] == trialPlanId;
+        wasTrial = isTrial;
+      });
 
       if (days != null && days <= 0) {
         setState(() => subStatus = 'expired');
@@ -125,18 +136,13 @@ class _AppGateState extends State<AppGate> {
       }
 
       try {
-        final prefs = await SharedPreferences.getInstance();
-        var deviceId = prefs.getString('deviceId');
-        if (deviceId == null) {
-          deviceId = _generateDeviceId();
-          await prefs.setString('deviceId', deviceId);
-        }
+        final deviceId = await getOrCreateDeviceId();
         final devices = Map<String, dynamic>.from(data['devices'] ?? {});
         final deviceEntry = {
           'uid': u.uid,
           'email': u.email ?? '',
           'lastSeen': DateTime.now().toIso8601String(),
-          'type': _deviceType(),
+          'type': platformName(),
         };
 
         if (devices.containsKey(deviceId)) {
@@ -158,7 +164,7 @@ class _AppGateState extends State<AppGate> {
   Widget build(BuildContext context) {
     final colors = context.watch<ThemeController>().colors;
 
-    if (!ready || (user != null && subStatus == null)) {
+    if (!ready || registrationInProgress.value || (user != null && subStatus == null)) {
       return _SplashLoading(colors: colors);
     }
 
@@ -197,9 +203,9 @@ class _AppGateState extends State<AppGate> {
 
     if (user == null) return const AuthScreen();
     if (subStatus == 'none' || subStatus == 'expired') {
-      return ActivationScreen(user: user!, subStatus: subStatus!);
+      return ActivationScreen(user: user!, subStatus: subStatus!, wasTrial: wasTrial);
     }
-    return HomeScreen(subDays: subDays, isAdmin: user!.uid == adminUid);
+    return HomeScreen(subDays: subDays, isAdmin: user!.uid == adminUid, isTrial: isTrial);
   }
 }
 
