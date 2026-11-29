@@ -62,7 +62,7 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
     super.dispose();
   }
 
-  String _msg(Object e) => e is OtpException ? e.message : 'حدث خطأ، حاول لاحقاً';
+  String _msg(Object e) => e is ApiException ? e.message : 'حدث خطأ، حاول لاحقاً';
 
   void _startCooldown() {
     _tick?.cancel();

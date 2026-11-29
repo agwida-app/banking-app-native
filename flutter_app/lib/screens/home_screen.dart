@@ -11,7 +11,9 @@ import '../models/subscription.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
+import '../services/pay_api.dart' show onlinePaymentEnabled;
 import '../widgets/offers_banner.dart';
+import '../widgets/pay_now_card.dart';
 import 'admin_screen.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
@@ -257,7 +259,6 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
   bool showFilters = false;
   String chartMode = 'bar';
 
-
   List<Client> _applyFilters(List<Client> clients) {
     final q = search.toLowerCase().trim();
     var filtered = clients.where((c) {
@@ -307,10 +308,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
       // Firestore's query engine excludes docs with a null sort-field value
       // from an orderBy, so the new client would vanish from the list until
       // the server resolves the real timestamp. Sorted client-side instead.
-      stream: FirebaseFirestore.instance
-          .collection('clients')
-          .where('uid', isEqualTo: user.uid)
-          .snapshots(includeMetadataChanges: true),
+      stream: FirebaseFirestore.instance.collection('clients').where('uid', isEqualTo: user.uid).snapshots(includeMetadataChanges: true),
       builder: (context, snapshot) {
         final loading = snapshot.connectionState == ConnectionState.waiting;
         final isOffline = snapshot.data?.metadata.isFromCache ?? false;
@@ -329,27 +327,43 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           children: [
             OfflineBanner(isOffline: isOffline),
             if (widget.subDays != null && widget.subDays! <= 7 && widget.subDays! > 0 && widget.subDays! < 9999)
-              Container(
-                margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0x1AB26A00),
-                  border: Border.all(color: const Color(0x4DB26A00)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFB26A00)),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                          widget.isTrial
-                              ? 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ $annualPriceText'
-                              : 'اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل معنا للتجديد',
-                          style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12), textAlign: TextAlign.center),
-                    ),
-                  ],
+              GestureDetector(
+                onTap: onlinePaymentEnabled
+                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaymentScreen(colors: colors)))
+                    : null,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0x1AB26A00),
+                    border: Border.all(color: const Color(0x4DB26A00)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFB26A00)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                            widget.isTrial
+                                ? 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ $annualPriceText'
+                                : onlinePaymentEnabled
+                                    ? 'اشتراكك ينتهي خلال ${widget.subDays} أيام — جدّد الآن'
+                                    : 'اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل معنا للتجديد',
+                            style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12),
+                            textAlign: TextAlign.center),
+                      ),
+                      if (onlinePaymentEnabled) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: const Color(0xFFB26A00), borderRadius: BorderRadius.circular(20)),
+                          child: const Text('اشترك', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             Expanded(
@@ -375,7 +389,8 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           onSelected: (_) => onSelect(e.key),
           backgroundColor: colors.inputBg,
           selectedColor: colors.goldSoft,
-          labelStyle: TextStyle(color: isSel ? colors.gold : colors.textMuted, fontWeight: isSel ? FontWeight.w700 : FontWeight.normal, fontSize: 12),
+          labelStyle: TextStyle(
+              color: isSel ? colors.gold : colors.textMuted, fontWeight: isSel ? FontWeight.w700 : FontWeight.normal, fontSize: 12),
           side: BorderSide(color: isSel ? colors.gold : colors.inputBorder),
         );
       }).toList(),
@@ -404,10 +419,21 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           alignment: WrapAlignment.center,
           children: [
             StatCard(icon: Icons.people_alt, value: '$total', label: 'إجمالي العملاء', valueColor: colors.gold, colors: colors),
-            StatCard(icon: Icons.check_circle, value: '$booked', label: 'تم حجز البطاقة', valueColor: const Color(0xFF1E8E4E), colors: colors),
-            StatCard(icon: Icons.hourglass_bottom, value: '$pending', label: 'لم يتم الحجز', valueColor: const Color(0xFFB26A00), colors: colors),
+            StatCard(
+                icon: Icons.check_circle, value: '$booked', label: 'تم حجز البطاقة', valueColor: const Color(0xFF1E8E4E), colors: colors),
+            StatCard(
+                icon: Icons.hourglass_bottom,
+                value: '$pending',
+                label: 'لم يتم الحجز',
+                valueColor: const Color(0xFFB26A00),
+                colors: colors),
             StatCard(icon: Icons.sell, value: '$sold', label: 'تم البيع', valueColor: const Color(0xFFC0392B), colors: colors),
-            StatCard(icon: Icons.payments, value: '${totalAmt.toStringAsFixed(0)} د.ل', label: 'إجمالي المبالغ', valueColor: colors.gold, colors: colors),
+            StatCard(
+                icon: Icons.payments,
+                value: '${totalAmt.toStringAsFixed(0)} د.ل',
+                label: 'إجمالي المبالغ',
+                valueColor: colors.gold,
+                colors: colors),
           ],
         ),
         if (bankCounts.isNotEmpty) ...[
@@ -481,12 +507,14 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                         Expanded(
                           child: Stack(
                             children: [
-                              Container(height: 8, decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(4))),
+                              Container(
+                                  height: 8, decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(4))),
                               FractionallySizedBox(
                                 widthFactor: maxCount == 0 ? 0 : bankCounts[i].value / maxCount,
                                 child: Container(
                                   height: 8,
-                                  decoration: BoxDecoration(color: _chartPalette[i % _chartPalette.length], borderRadius: BorderRadius.circular(4)),
+                                  decoration:
+                                      BoxDecoration(color: _chartPalette[i % _chartPalette.length], borderRadius: BorderRadius.circular(4)),
                                 ),
                               ),
                             ],
@@ -496,7 +524,9 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                         SizedBox(
                           width: 90,
                           child: Text(bankCounts[i].key,
-                              textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: colors.textSoft)),
+                              textAlign: TextAlign.right,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: colors.textSoft)),
                         ),
                       ],
                     ),
@@ -551,7 +581,8 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
         Container(width: 9, height: 9, decoration: BoxDecoration(color: _chartPalette[i % _chartPalette.length], shape: BoxShape.circle)),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(bankCounts[i].key, style: TextStyle(fontSize: 11.5, color: colors.textSoft), overflow: TextOverflow.ellipsis, maxLines: 1),
+          child: Text(bankCounts[i].key,
+              style: TextStyle(fontSize: 11.5, color: colors.textSoft), overflow: TextOverflow.ellipsis, maxLines: 1),
         ),
         const SizedBox(width: 6),
         Text('${bankCounts[i].value}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: colors.text)),
@@ -605,7 +636,8 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                         filled: true,
                         fillColor: colors.fieldBg,
                         contentPadding: const EdgeInsets.all(12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.fieldBorder)),
+                        border:
+                            OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.fieldBorder)),
                       ),
                       onChanged: (v) => setState(() => search = v),
                     ),
@@ -623,27 +655,36 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
               Container(
                 margin: const EdgeInsets.fromLTRB(14, 8, 14, 0),
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.borderSoft)),
+                decoration: BoxDecoration(
+                    color: colors.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.borderSoft)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('الفرز:', style: TextStyle(fontSize: 11, color: colors.textMuted, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
-                    _labeledChips(colors, sortBy, const {
-                      'newest': 'الأحدث',
-                      'oldest': 'الأقدم',
-                      'booking_asc': 'حجز ↑',
-                      'booking_desc': 'حجز ↓',
-                    }, (v) => setState(() => sortBy = v)),
+                    _labeledChips(
+                        colors,
+                        sortBy,
+                        const {
+                          'newest': 'الأحدث',
+                          'oldest': 'الأقدم',
+                          'booking_asc': 'حجز ↑',
+                          'booking_desc': 'حجز ↓',
+                        },
+                        (v) => setState(() => sortBy = v)),
                     const SizedBox(height: 10),
                     Text('الحالة:', style: TextStyle(fontSize: 11, color: colors.textMuted, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
-                    _labeledChips(colors, filterStatus, {
-                      'all': 'الكل ($total)',
-                      'booked': 'تم ($booked)',
-                      'pending': 'انتظار ($pending)',
-                      'sold': 'مباع ($sold)',
-                    }, (v) => setState(() => filterStatus = v)),
+                    _labeledChips(
+                        colors,
+                        filterStatus,
+                        {
+                          'all': 'الكل ($total)',
+                          'booked': 'تم ($booked)',
+                          'pending': 'انتظار ($pending)',
+                          'sold': 'مباع ($sold)',
+                        },
+                        (v) => setState(() => filterStatus = v)),
                     if (bankNames.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text('المصرف:', style: TextStyle(fontSize: 11, color: colors.textMuted, fontWeight: FontWeight.w600)),
@@ -670,13 +711,14 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                   ? Center(child: CircularProgressIndicator(color: colors.gold))
                   : filtered.isEmpty
                       ? Center(
-                          child: Text(clients.isEmpty ? 'اضغط + لإضافة أول عميل' : 'لا توجد نتائج',
-                              style: TextStyle(color: colors.textMuted)),
+                          child:
+                              Text(clients.isEmpty ? 'اضغط + لإضافة أول عميل' : 'لا توجد نتائج', style: TextStyle(color: colors.textMuted)),
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
                           itemCount: filtered.length,
-                          itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
+                          itemBuilder: (context, i) =>
+                              FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
                         ),
             ),
           ],
@@ -706,7 +748,8 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           child: Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.borderSoft)),
+            decoration:
+                BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.borderSoft)),
             child: Row(
               children: [
                 Expanded(
@@ -809,6 +852,5 @@ class _DonutPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.colorsList != colorsList;
+  bool shouldRepaint(covariant _DonutPainter oldDelegate) => oldDelegate.values != values || oldDelegate.colorsList != colorsList;
 }
