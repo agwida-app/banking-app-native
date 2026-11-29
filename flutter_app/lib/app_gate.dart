@@ -12,6 +12,7 @@ import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/reset_password_confirm_screen.dart';
+import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
 
@@ -31,6 +32,7 @@ class _AppGateState extends State<AppGate> {
   int? subDays;
   bool isTrial = false;
   bool wasTrial = false;
+  String? _registeredSubId;
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
@@ -53,9 +55,13 @@ class _AppGateState extends State<AppGate> {
         isTrial = false;
         wasTrial = false;
       });
+      _registeredSubId = null;
       if (u != null) {
         touchProfile(u);
+        PushService.start();
         _watchSubscription(u);
+      } else {
+        PushService.stop();
       }
     });
     registrationInProgress.addListener(_onRegistrationChanged);
@@ -100,6 +106,7 @@ class _AppGateState extends State<AppGate> {
         subStatus = 'active';
         subDays = 9999;
       });
+      PushService.setSegment('paid');
       return;
     }
 
@@ -111,6 +118,7 @@ class _AppGateState extends State<AppGate> {
       if (!mounted || user?.uid != u.uid) return;
       if (snap.docs.isEmpty) {
         setState(() => subStatus = 'none');
+        PushService.setSegment('none');
         return;
       }
 
@@ -132,28 +140,34 @@ class _AppGateState extends State<AppGate> {
 
       if (days != null && days <= 0) {
         setState(() => subStatus = 'expired');
+        PushService.setSegment('expired');
         return;
       }
+      PushService.setSegment(isTrial ? 'trial' : 'paid');
 
       try {
         final deviceId = await getOrCreateDeviceId();
         final devices = Map<String, dynamic>.from(data['devices'] ?? {});
-        final deviceEntry = {
-          'uid': u.uid,
-          'email': u.email ?? '',
-          'lastSeen': DateTime.now().toIso8601String(),
-          'type': platformName(),
-        };
-
-        if (devices.containsKey(deviceId)) {
-          await subDoc.reference.update({'devices.$deviceId': deviceEntry});
-          if (mounted) setState(() => subStatus = 'active');
-        } else if (devices.length >= 7) {
+        final known = devices.containsKey(deviceId);
+        if (!known && devices.length >= 7) {
           if (mounted) setState(() => subStatus = 'device_limit');
-        } else {
-          await subDoc.reference.update({'devices.$deviceId': deviceEntry});
-          if (mounted) setState(() => subStatus = 'active');
+          return;
         }
+        // Register this device once per session (or when it is new). Writing
+        // on every snapshot would retrigger this very listener in a loop, and
+        // awaiting the write would hang the splash screen while offline.
+        if (!known || _registeredSubId != subDoc.id) {
+          _registeredSubId = subDoc.id;
+          subDoc.reference.update({
+            'devices.$deviceId': {
+              'uid': u.uid,
+              'email': u.email ?? '',
+              'lastSeen': DateTime.now().toIso8601String(),
+              'type': platformName(),
+            },
+          }).then((_) {}, onError: (_) {});
+        }
+        if (mounted) setState(() => subStatus = 'active');
       } catch (_) {
         if (mounted) setState(() => subStatus = 'active');
       }

@@ -11,10 +11,12 @@ import '../models/subscription.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
+import '../widgets/offers_banner.dart';
 import 'admin_screen.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
 import 'expenses_screen.dart';
+import 'notifications_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -71,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
         automaticallyImplyLeading: false,
         title: const Text('إدارة بطاقاتك', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
         actions: [
+          const NotificationsBell(),
           IconButton(
             tooltip: 'تغيير الألوان',
             onPressed: theme.toggle,
@@ -575,6 +578,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
       children: [
         Column(
           children: [
+            OffersBanner(colors: colors),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(

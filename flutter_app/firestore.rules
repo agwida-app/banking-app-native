@@ -110,6 +110,18 @@ service cloud.firestore {
         && request.resource.data.count <= 3;
     }
 
+    // Offers and notifications are published by the admin and readable by
+    // every signed-in customer.
+    match /offers/{offerId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     // Affiliate program was removed from the Flutter app; only the admin may
     // touch what is left of it.
     match /affiliates/{affId} {

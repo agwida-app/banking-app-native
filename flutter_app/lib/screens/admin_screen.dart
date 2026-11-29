@@ -9,12 +9,11 @@ import 'package:provider/provider.dart';
 import '../models/subscription.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
-
-String _genCode() {
-  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  final rnd = Random();
-  return List.generate(8, (_) => c[rnd.nextInt(c.length)]).join();
-}
+import 'admin/admin_common.dart';
+import 'admin/customers_tab.dart';
+import 'admin/notify_tab.dart';
+import 'admin/offers_tab.dart';
+import 'admin/stats_tab.dart';
 
 String _fmtDate(Timestamp? ts) {
   if (ts == null) return '—';
@@ -56,25 +55,26 @@ class _AdminScreenState extends State<AdminScreen> {
       ),
       body: Column(
         children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colors.borderSoft),
-              boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 3))],
-            ),
-            child: Row(
+          SizedBox(
+            height: 66,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
               children: [
                 _segButton('stats', 'الإحصائيات', Icons.bar_chart_rounded, colors),
+                _segButton('customers', 'العملاء', Icons.people_alt_outlined, colors),
                 _segButton('subs', 'الاشتراكات', Icons.confirmation_number_outlined, colors),
+                _segButton('offers', 'العروض', Icons.local_offer_outlined, colors),
+                _segButton('notify', 'الإشعارات', Icons.notifications_active_outlined, colors),
               ],
             ),
           ),
           Expanded(
             child: switch (tab) {
-              'stats' => const _StatsTab(),
+              'stats' => const AdminStatsTab(),
+              'customers' => const AdminCustomersTab(),
+              'offers' => const AdminOffersTab(),
+              'notify' => const AdminNotifyTab(),
               _ => const _SubsTab(),
             },
           ),
@@ -85,200 +85,28 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Widget _segButton(String value, String label, IconData icon, AppColors colors) {
     final isSel = tab == value;
-    return Expanded(
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
       child: GestureDetector(
         onTap: () => setState(() => tab = value),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(color: isSel ? colors.gold : Colors.transparent, borderRadius: BorderRadius.circular(9)),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: isSel ? colors.gold : colors.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isSel ? colors.gold : colors.borderSoft),
+          ),
           alignment: Alignment.center,
-          child: Column(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: isSel ? colors.bg : colors.textMuted),
-              const SizedBox(height: 3),
-              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: isSel ? colors.bg : colors.textMuted)),
+              Icon(icon, size: 18, color: isSel ? Colors.white : colors.textSoft),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isSel ? Colors.white : colors.textSoft)),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StatsTab extends StatelessWidget {
-  const _StatsTab();
-
-  static const List<Color> _chartPalette = [
-    Color(0xFFC9A84C),
-    Color(0xFF1E8E4E),
-    Color(0xFF8C6EE6),
-    Color(0xFF4AA8E0),
-    Color(0xFFB26A00),
-  ];
-
-  static const _arMonthsShort = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
-
-  List<MapEntry<DateTime, int>> _monthlyGrowth(List<Subscription> subs) {
-    final counts = <String, int>{};
-    final months = <String, DateTime>{};
-    final now = DateTime.now();
-    for (int i = 5; i >= 0; i--) {
-      final m = DateTime(now.year, now.month - i, 1);
-      final key = '${m.year}-${m.month}';
-      counts[key] = 0;
-      months[key] = m;
-    }
-    for (final s in subs) {
-      final d = s.createdAt?.toDate();
-      if (d == null) continue;
-      final key = '${d.year}-${d.month}';
-      if (counts.containsKey(key)) counts[key] = counts[key]! + 1;
-    }
-    return counts.keys.map((k) => MapEntry(months[k]!, counts[k]!)).toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.watch<ThemeController>().colors;
-
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('subscriptions').snapshots(),
-      builder: (context, snapshot) {
-        final loading = snapshot.connectionState == ConnectionState.waiting;
-        final subs = (snapshot.data?.docs ?? []).map((d) => Subscription.fromDoc(d.id, d.data())).toList();
-        final activated = subs.where((s) => s.usedBy != null).toList();
-        final active = activated.where((s) => (s.daysLeft ?? 0) > 0).length;
-        final expired = activated.where((s) => (s.daysLeft ?? 1) <= 0).length;
-        final free = subs.where((s) => s.usedBy == null).length;
-
-                final totalRevenue = activated.fold<double>(0, (sum, s) => sum + planPrice(s.plan));
-        final now = DateTime.now();
-        final thisMonthRevenue = activated.where((s) {
-          final d = s.usedAt?.toDate();
-          return d != null && d.year == now.year && d.month == now.month;
-        }).fold<double>(0, (sum, s) => sum + planPrice(s.plan));
-
-        final planCounts = <String, int>{};
-        for (final s in activated) {
-          final label = s.planLabel.isEmpty ? s.plan : s.planLabel;
-          planCounts[label] = (planCounts[label] ?? 0) + 1;
-        }
-        final planEntries = planCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-
-        final growth = _monthlyGrowth(subs);
-        final maxGrowth = growth.fold<int>(1, (m, e) => e.value > m ? e.value : m);
-
-        if (loading) return Center(child: CircularProgressIndicator(color: colors.gold));
-
-        return ListView(
-          padding: const EdgeInsets.all(14),
-          children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                StatCard(icon: Icons.confirmation_number_outlined, value: '${subs.length}', label: 'إجمالي الأكواد', valueColor: colors.gold, colors: colors),
-                StatCard(icon: Icons.check_circle, value: '$active', label: 'مشتركون نشطون', valueColor: const Color(0xFF1E8E4E), colors: colors),
-                StatCard(icon: Icons.cancel, value: '$expired', label: 'منتهية', valueColor: const Color(0xFFC0392B), colors: colors),
-                StatCard(icon: Icons.lock_open, value: '$free', label: 'أكواد متاحة', valueColor: const Color(0xFFB26A00), colors: colors),
-                StatCard(icon: Icons.payments, value: '${totalRevenue.toStringAsFixed(0)} د.ل', label: 'إجمالي الإيرادات', valueColor: colors.gold, colors: colors),
-                StatCard(icon: Icons.calendar_month, value: '${thisMonthRevenue.toStringAsFixed(0)} د.ل', label: 'إيرادات هذا الشهر', valueColor: const Color(0xFF1E8E4E), colors: colors),
-              ],
-            ),
-            if (planEntries.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              _card(
-                colors,
-                'توزيع الباقات بين المشتركين',
-                Column(
-                  children: [
-                    for (int i = 0; i < planEntries.length; i++)
-                      Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-                        child: Row(
-                          children: [
-                            SizedBox(width: 26, child: Text('${planEntries[i].value}', style: TextStyle(fontSize: 11, color: colors.textMuted))),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Stack(
-                                children: [
-                                  Container(height: 8, decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(4))),
-                                  FractionallySizedBox(
-                                    widthFactor: planEntries[i].value / planEntries.first.value,
-                                    child: Container(
-                                      height: 8,
-                                      decoration:
-                                          BoxDecoration(color: _chartPalette[i % _chartPalette.length], borderRadius: BorderRadius.circular(4)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: 70,
-                              child: Text(planEntries[i].key, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: colors.textSoft)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            _card(
-              colors,
-              'نمو الاشتراكات — آخر 6 أشهر',
-              SizedBox(
-                height: 120,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final e in growth)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text('${e.value}', style: TextStyle(fontSize: 10, color: colors.textMuted)),
-                              const SizedBox(height: 4),
-                              Container(
-                                height: 70 * (e.value / maxGrowth).clamp(0.04, 1.0),
-                                decoration: BoxDecoration(color: colors.gold, borderRadius: BorderRadius.circular(4)),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(_arMonthsShort[e.key.month - 1], style: TextStyle(fontSize: 10, color: colors.textSoft)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _card(AppColors colors, String title, Widget child) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.borderSoft)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.text)),
-          const SizedBox(height: 14),
-          child,
-        ],
       ),
     );
   }
@@ -504,10 +332,12 @@ class _SubsTabState extends State<_SubsTab> {
 
   void _openCreateSheet() {
     final colors = context.read<ThemeController>().colors;
-    final codeCtrl = TextEditingController(text: _genCode());
+    final codeCtrl = TextEditingController(text: genCode());
     final maxClientsCtrl = TextEditingController(text: '500');
     final notesCtrl = TextEditingController();
     var plan = subPlans.first.id;
+    var gift = false;
+    var giftDays = 30;
     var saving = false;
 
     showModalBottomSheet(
@@ -532,11 +362,25 @@ class _SubsTabState extends State<_SubsTab> {
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      onPressed: () => setSheetState(() => codeCtrl.text = _genCode()),
+                      onPressed: () => setSheetState(() => codeCtrl.text = genCode()),
                       icon: const Icon(Icons.casino),
                     ),
                   ],
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('هدية مجانية (بدون دفع)', style: TextStyle(color: colors.text, fontSize: 14)),
+                  subtitle: Text('كود تهديه لأي شخص، تُحسب مدته من لحظة إنشائه', style: TextStyle(color: colors.textMuted, fontSize: 11.5)),
+                  value: gift,
+                  activeColor: colors.gold,
+                  onChanged: (v) => setSheetState(() => gift = v),
+                ),
+                if (gift)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: audienceChips(colors, const {'7': '7 أيام', '30': '30 يوماً', '90': '90 يوماً', '365': 'سنة'}, '$giftDays', (v) => setSheetState(() => giftDays = int.parse(v))),
+                  )
+                else ...[
                 Text('الباقة', style: TextStyle(fontSize: 12, color: colors.textSoft)),
                 const SizedBox(height: 6),
                 for (final p in subPlans)
@@ -557,6 +401,7 @@ class _SubsTabState extends State<_SubsTab> {
                       ),
                     ),
                   ),
+                ],
                 ThemedField(label: 'الحد الأقصى للعملاء', controller: maxClientsCtrl, colors: colors, keyboardType: TextInputType.number),
                 ThemedField(label: 'ملاحظة', controller: notesCtrl, colors: colors, hint: 'اسم العميل مثلاً'),
                 const SizedBox(height: 8),
@@ -569,11 +414,11 @@ class _SubsTabState extends State<_SubsTab> {
                     setSheetState(() => saving = true);
                     final selectedPlan = subPlans.firstWhere((p) => p.id == plan);
                     final codeKey = codeCtrl.text.trim().toUpperCase();
-                    final exp = addPlanDuration(selectedPlan.months, selectedPlan.days);
+                    final exp = gift ? DateTime.now().add(Duration(days: giftDays)) : addPlanDuration(selectedPlan.months, selectedPlan.days);
                     await FirebaseFirestore.instance.collection('subscriptions').doc(codeKey).set({
                       'code': codeKey,
-                      'plan': plan,
-                      'planLabel': selectedPlan.label,
+                      'plan': gift ? 'gift' : plan,
+                      'planLabel': gift ? 'هدية مجانية ($giftDays يوم)' : selectedPlan.label,
                       'maxClients': max(500, int.tryParse(maxClientsCtrl.text) ?? 500),
                       'expiresAt': Timestamp.fromDate(exp),
                       'usedBy': null,

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/subscription.dart' show annualPriceText;
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/offers_banner.dart';
 import 'auth_screen.dart' show whatsappUrl;
 
 extension UserIdentity on User {
@@ -144,6 +145,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         ],
                       ),
                     ),
+                    OffersBanner(colors: colors),
+                    const SizedBox(height: 14),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(24),
