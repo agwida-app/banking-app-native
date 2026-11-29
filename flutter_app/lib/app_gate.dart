@@ -244,7 +244,6 @@ class _AppGateState extends State<AppGate> {
         if (_welcomePending)
           Positioned.fill(
             child: WelcomeOverlay(
-              name: user!.displayName,
               onDone: () {
                 if (mounted) setState(() => _welcomePending = false);
               },
