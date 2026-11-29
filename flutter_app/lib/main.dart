@@ -1,16 +1,19 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app_gate.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
+import 'utils/export_utils.dart' show cleanupExportTemp;
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  cleanupExportTemp();
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeController(),
@@ -24,9 +27,17 @@ class BankingApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.watch<ThemeController>().isDark;
-    // Both palettes are light (white-backed) now, so Material always runs
-    // in light brightness regardless of which accent palette is active.
+    final colors = context.watch<ThemeController>().colors;
+    final scheme = ColorScheme.fromSeed(seedColor: colors.gold, brightness: Brightness.light).copyWith(
+      primary: colors.gold,
+      surface: colors.bg,
+    );
+    // Slide transitions with an edge-swipe back gesture on every platform
+    // (the WhatsApp feel), instead of Android's default zoom/fade.
+    const transitions = PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    });
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: 'إدارة بطاقاتك',
@@ -35,16 +46,39 @@ class BankingApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        scaffoldBackgroundColor: isDark ? darkColors.bg : lightColors.bg,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: isDark ? darkColors.gold : lightColors.gold,
-          brightness: Brightness.light,
+        scaffoldBackgroundColor: colors.bg,
+        colorScheme: scheme,
+        pageTransitionsTheme: transitions,
+        // The classic ripple is lighter than M3's sparkle shader, which
+        // stutters on mid-range Android phones.
+        splashFactory: InkRipple.splashFactory,
+        visualDensity: VisualDensity.standard,
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: colors.text,
+          contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: colors.bg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+        bottomSheetTheme: BottomSheetThemeData(
+          backgroundColor: colors.bg,
+          surfaceTintColor: Colors.transparent,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
         ),
       ),
       builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child!,
+        // Large system font sizes keep working but can't break fixed-height
+        // layouts such as the bottom bar.
+        final clamped = MediaQuery.of(context).textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.35);
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: clamped),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
         );
       },
       home: const AppGate(),

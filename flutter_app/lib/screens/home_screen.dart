@@ -27,6 +27,25 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int navIndex = 0;
+  final PageController _pageController = PageController();
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int i) {
+    if (i == navIndex) return;
+    HapticFeedback.selectionClick();
+    // Adjacent tabs slide like WhatsApp; far jumps skip the in-between
+    // pages so their streams aren't all spun up for nothing.
+    if ((i - navIndex).abs() == 1) {
+      _pageController.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    } else {
+      _pageController.jumpToPage(i);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,10 +53,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = context.watch<ThemeController>();
 
     final pages = [
-      _ClientsAndStatsTab(key: const ValueKey('clients'), subDays: widget.subDays, mode: 'clients'),
-      _ClientsAndStatsTab(key: const ValueKey('stats'), subDays: widget.subDays, mode: 'stats'),
-      const ExpensesScreen(key: ValueKey('expenses'), embedded: true),
-      const SettingsScreen(key: ValueKey('settings')),
+      _ClientsAndStatsTab(subDays: widget.subDays, mode: 'clients'),
+      _ClientsAndStatsTab(subDays: widget.subDays, mode: 'stats'),
+      const ExpensesScreen(embedded: true),
+      const SettingsScreen(),
     ];
 
     return Scaffold(
@@ -45,48 +64,167 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         backgroundColor: colors.gold,
         elevation: 0,
+        scrolledUnderElevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         automaticallyImplyLeading: false,
-        title: const Text('إدارة بطاقاتك', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+        title: const Text('إدارة بطاقاتك', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
         actions: [
           IconButton(
+            tooltip: 'تغيير الألوان',
             onPressed: theme.toggle,
             icon: const Icon(Icons.palette_outlined, color: Colors.white),
           ),
           if (widget.isAdmin)
             IconButton(
-              icon: const Icon(Icons.admin_panel_settings, size: 20, color: Colors.white),
+              tooltip: 'لوحة المدير',
+              icon: const Icon(Icons.admin_panel_settings, size: 22, color: Colors.white),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen())),
             ),
           TextButton(
             onPressed: () => FirebaseAuth.instance.signOut(),
-            child: const Text('خروج', style: TextStyle(color: Colors.white70)),
+            child: const Text('خروج', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween(begin: 0.98, end: 1.0).animate(animation),
-            child: child,
+      body: PageView(
+        controller: _pageController,
+        onPageChanged: (i) => setState(() => navIndex = i),
+        children: [for (final p in pages) _KeepAlive(child: p)],
+      ),
+      bottomNavigationBar: _BottomNav(index: navIndex, onTap: _selectTab, colors: colors),
+    );
+  }
+}
+
+/// Keeps each tab's state (scroll position, search text, streams) alive while
+/// it is off-screen so swiping back to it is instant.
+class _KeepAlive extends StatefulWidget {
+  final Widget child;
+  const _KeepAlive({required this.child});
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+class _NavSpec {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  const _NavSpec(this.icon, this.activeIcon, this.label);
+}
+
+const _navSpecs = [
+  _NavSpec(Icons.people_alt_outlined, Icons.people_alt, 'العملاء'),
+  _NavSpec(Icons.bar_chart_outlined, Icons.bar_chart, 'الإحصائيات'),
+  _NavSpec(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'المصروفات'),
+  _NavSpec(Icons.settings_outlined, Icons.settings, 'الإعدادات'),
+];
+
+/// WhatsApp-style bottom bar: flat surface with a hairline top border, an
+/// icon that switches outlined -> filled inside an expanding pill, and an
+/// always-visible label that turns bold when selected.
+class _BottomNav extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onTap;
+  final AppColors colors;
+  const _BottomNav({required this.index, required this.onTap, required this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: colors.card,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.card,
+          border: Border(top: BorderSide(color: colors.border, width: 0.8)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 68,
+            child: Row(
+              children: [
+                for (var i = 0; i < _navSpecs.length; i++)
+                  Expanded(child: _NavItem(spec: _navSpecs[i], selected: i == index, colors: colors, onTap: () => onTap(i))),
+              ],
+            ),
           ),
         ),
-        child: pages[navIndex],
       ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: colors.card,
-        selectedIndex: navIndex,
-        onDestinationSelected: (i) => setState(() => navIndex = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.people_alt_outlined), label: 'العملاء'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'الإحصائيات'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'المصروفات'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
-        ],
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final _NavSpec spec;
+  final bool selected;
+  final AppColors colors;
+  final VoidCallback onTap;
+  const _NavItem({required this.spec, required this.selected, required this.colors, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: spec.label,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 36,
+        highlightShape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              width: selected ? 64 : 34,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? colors.gold.withValues(alpha: 0.16) : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                child: Icon(
+                  selected ? spec.activeIcon : spec.icon,
+                  key: ValueKey(selected),
+                  size: 24,
+                  color: selected ? colors.gold : colors.textSoft,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? colors.text : colors.textSoft,
+              ),
+              child: Text(spec.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -95,13 +233,21 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ClientsAndStatsTab extends StatefulWidget {
   final int? subDays;
   final String mode; // 'clients' or 'stats'
-  const _ClientsAndStatsTab({super.key, this.subDays, required this.mode});
+  const _ClientsAndStatsTab({this.subDays, required this.mode});
 
   @override
   State<_ClientsAndStatsTab> createState() => _ClientsAndStatsTabState();
 }
 
 class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
+  bool _animateRows = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 900), () => _animateRows = false);
+  }
+
   String search = '';
   String filterStatus = 'all';
   String filterBank = 'all';
@@ -185,18 +331,18 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                 margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0x1AF39C12),
-                  border: Border.all(color: const Color(0x4DF39C12)),
+                  color: const Color(0x1AB26A00),
+                  border: Border.all(color: const Color(0x4DB26A00)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFF39C12)),
+                    const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFB26A00)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text('اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل مع المسؤول للتجديد',
-                          style: const TextStyle(color: Color(0xFFF39C12), fontSize: 12), textAlign: TextAlign.center),
+                          style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12), textAlign: TextAlign.center),
                     ),
                   ],
                 ),
@@ -253,9 +399,9 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           alignment: WrapAlignment.center,
           children: [
             StatCard(icon: Icons.people_alt, value: '$total', label: 'إجمالي العملاء', valueColor: colors.gold, colors: colors),
-            StatCard(icon: Icons.check_circle, value: '$booked', label: 'تم حجز البطاقة', valueColor: const Color(0xFF2ECC71), colors: colors),
-            StatCard(icon: Icons.hourglass_bottom, value: '$pending', label: 'لم يتم الحجز', valueColor: const Color(0xFFF39C12), colors: colors),
-            StatCard(icon: Icons.sell, value: '$sold', label: 'تم البيع', valueColor: const Color(0xFFE74C3C), colors: colors),
+            StatCard(icon: Icons.check_circle, value: '$booked', label: 'تم حجز البطاقة', valueColor: const Color(0xFF1E8E4E), colors: colors),
+            StatCard(icon: Icons.hourglass_bottom, value: '$pending', label: 'لم يتم الحجز', valueColor: const Color(0xFFB26A00), colors: colors),
+            StatCard(icon: Icons.sell, value: '$sold', label: 'تم البيع', valueColor: const Color(0xFFC0392B), colors: colors),
             StatCard(icon: Icons.payments, value: '${totalAmt.toStringAsFixed(0)} د.ل', label: 'إجمالي المبالغ', valueColor: colors.gold, colors: colors),
           ],
         ),
@@ -269,11 +415,11 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
 
   static const List<Color> _chartPalette = [
     Color(0xFFC9A84C), // gold
-    Color(0xFF2ECC71), // green
+    Color(0xFF1E8E4E), // green
     Color(0xFF8C6EE6), // purple
     Color(0xFF4AA8E0), // blue
-    Color(0xFFF39C12), // orange
-    Color(0xFFE74C3C), // red
+    Color(0xFFB26A00), // orange
+    Color(0xFFC0392B), // red
     Color(0xFF2EC4B6), // teal
   ];
 
@@ -524,7 +670,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
                           itemCount: filtered.length,
-                          itemBuilder: (context, i) => _clientCard(colors, filtered[i]),
+                          itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
                         ),
             ),
           ],
@@ -574,10 +720,10 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
 
   Widget _statusBadge(Client c) {
     final (bg, border, text, icon, label) = c.isSold
-        ? (const Color(0x1AE74C3C), const Color(0x4DE74C3C), const Color(0xFFE74C3C), Icons.sell, 'مباع')
+        ? (const Color(0x1AC0392B), const Color(0x4DC0392B), const Color(0xFFC0392B), Icons.sell, 'مباع')
         : c.cardBooked
-            ? (const Color(0x1A2ECC71), const Color(0x4D2ECC71), const Color(0xFF2ECC71), Icons.check_circle, 'تم')
-            : (const Color(0x1AF39C12), const Color(0x4DF39C12), const Color(0xFFF39C12), Icons.hourglass_bottom, 'انتظار');
+            ? (const Color(0x1A1E8E4E), const Color(0x4D1E8E4E), const Color(0xFF1E8E4E), Icons.check_circle, 'تم')
+            : (const Color(0x1AB26A00), const Color(0x4DB26A00), const Color(0xFFB26A00), Icons.hourglass_bottom, 'انتظار');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, border: Border.all(color: border), borderRadius: BorderRadius.circular(20)),

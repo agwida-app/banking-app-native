@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Static analysis (fails on errors and warnings)
+        run: flutter analyze --no-fatal-infos
+
+      - name: Widget tests
+        run: flutter test
+
       - name: Build debug APKs (split per architecture, smaller downloads)
         run: flutter build apk --debug --split-per-abi
 

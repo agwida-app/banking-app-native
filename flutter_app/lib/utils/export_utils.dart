@@ -36,6 +36,26 @@ Future<File> _writeBytesTemp(String name, List<int> bytes) async {
   return file;
 }
 
+/// Exports contain personal data; the share sheet needs the file to exist
+/// until the receiving app has read it, so stale export files are purged at
+/// the next launch rather than right after sharing.
+Future<void> cleanupExportTemp() async {
+  try {
+    final dir = await getTemporaryDirectory();
+    await for (final e in dir.list()) {
+      if (e is! File) continue;
+      final name = e.uri.pathSegments.last;
+      if (name == 'clients_export.csv' ||
+          name == 'clients_export.pdf' ||
+          name == 'expenses_export.csv' ||
+          name == 'expenses_export.pdf' ||
+          name.startsWith('ledger_')) {
+        await e.delete();
+      }
+    }
+  } catch (_) {}
+}
+
 const _clientColumns = <String, String Function(Client)>{
   'الاسم': _cName,
   'المصرف': _cBank,
@@ -50,7 +70,6 @@ const _clientColumns = <String, String Function(Client)>{
   'نوع الحجز': _cPaymentType,
   'حالة البطاقة': _cBookedLabel,
   'تاريخ الحجز': _cBookingDate,
-  'الرقم السري': _cPin,
   'تم البيع': _cSoldLabel,
   'بيعت إلى': _cSoldTo,
   'اشترى من طرف': _cPurchasedBy,
@@ -70,7 +89,6 @@ String _cCurrency(Client c) => c.currency;
 String _cPaymentType(Client c) => c.paymentType;
 String _cBookedLabel(Client c) => c.cardBooked ? 'تم الحجز' : 'لم يتم';
 String _cBookingDate(Client c) => c.bookingDate;
-String _cPin(Client c) => c.pinCode;
 String _cSoldLabel(Client c) => c.isSold ? 'نعم' : 'لا';
 String _cSoldTo(Client c) => c.soldTo;
 String _cPurchasedBy(Client c) => c.purchasedBy;

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'legal_screen.dart';
 
 const whatsappUrl = 'https://wa.me/218945888844';
 
@@ -24,6 +25,7 @@ class _AuthScreenState extends State<AuthScreen> {
   String err = '';
   String ok = '';
   bool loading = false;
+  bool agreed = false;
 
   @override
   void dispose() {
@@ -33,10 +35,13 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   static const _errorMessages = {
     'invalid-credential': 'البريد أو كلمة المرور غير صحيحة',
     'email-already-in-use': 'البريد مسجل مسبقا',
-    'weak-password': 'كلمة المرور قصيرة (6+ أحرف)',
+    'weak-password': 'كلمة المرور ضعيفة (8 أحرف على الأقل)',
+    'network-request-failed': 'تحقق من اتصالك بالإنترنت',
     'invalid-email': 'البريد غير صالح',
     'too-many-requests': 'محاولات كثيرة، حاول لاحقاً',
   };
@@ -52,6 +57,27 @@ class _AuthScreenState extends State<AuthScreen> {
       if (nameCtrl.text.trim().isEmpty || emailCtrl.text.trim().isEmpty || passCtrl.text.trim().isEmpty) {
         setState(() {
           err = 'يرجى ملء جميع الحقول';
+          loading = false;
+        });
+        return;
+      }
+      if (!_emailRe.hasMatch(emailCtrl.text.trim())) {
+        setState(() {
+          err = 'البريد غير صالح';
+          loading = false;
+        });
+        return;
+      }
+      if (passCtrl.text.length < 8) {
+        setState(() {
+          err = 'كلمة المرور 8 أحرف على الأقل';
+          loading = false;
+        });
+        return;
+      }
+      if (!agreed) {
+        setState(() {
+          err = 'يجب الموافقة على سياسة الخصوصية وشروط الاستخدام';
           loading = false;
         });
         return;
@@ -99,11 +125,23 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: emailCtrl.text.trim());
       setState(() {
-        ok = 'تم الإرسال';
+        // Same wording whether or not the address is registered, so this
+        // form can't be used to find out which emails have accounts.
+        ok = 'إن كان البريد مسجلاً لدينا فسيصلك رابط إعادة التعيين';
         resetMode = false;
       });
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-email') {
+        setState(() => err = 'البريد غير صالح');
+      } else if (e.code == 'network-request-failed') {
+        setState(() => err = 'تحقق من اتصالك بالإنترنت');
+      } else if (e.code == 'too-many-requests') {
+        setState(() => err = 'محاولات كثيرة، حاول لاحقاً');
+      } else {
+        setState(() => ok = 'إن كان البريد مسجلاً لدينا فسيصلك رابط إعادة التعيين');
+      }
     } catch (_) {
-      setState(() => err = 'البريد غير مسجل');
+      setState(() => err = 'حدث خطأ، حاول لاحقاً');
     }
     if (mounted) setState(() => loading = false);
   }
@@ -152,8 +190,18 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         onPressed: () => launchUrl(Uri.parse(whatsappUrl), mode: LaunchMode.externalApplication),
                         child: const Text('تواصل مع خدمة العملاء عبر واتساب',
-                            style: TextStyle(color: Color(0xFF25D366), fontSize: 14, fontWeight: FontWeight.w700)),
+                            style: TextStyle(color: kWhatsappText, fontSize: 14, fontWeight: FontWeight.w700)),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _linkText(colors, 'سياسة الخصوصية', () => openLegal(context, LegalKind.privacy)),
+                        Text('  ·  ', style: TextStyle(color: colors.textMuted)),
+                        _linkText(colors, 'شروط الاستخدام', () => openLegal(context, LegalKind.terms)),
+                      ],
                     ),
                   ],
                 ),
@@ -163,6 +211,7 @@ class _AuthScreenState extends State<AuthScreen> {
               top: 8,
               left: 8,
               child: IconButton(
+                tooltip: 'تغيير الألوان',
                 onPressed: theme.toggle,
                 style: IconButton.styleFrom(backgroundColor: colors.card, side: BorderSide(color: colors.border)),
                 icon: Icon(Icons.palette_outlined, color: colors.gold),
@@ -200,6 +249,37 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
         ),
         ThemedField(label: 'كلمة المرور', controller: passCtrl, colors: colors, hint: '••••••••', obscure: true),
+        if (tab == 'register') ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Checkbox(
+                    value: agreed,
+                    activeColor: colors.gold,
+                    onChanged: (v) => setState(() => agreed = v ?? false),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('أوافق على ', style: TextStyle(fontSize: 12, color: colors.textSoft)),
+                      _linkText(colors, 'سياسة الخصوصية', () => openLegal(context, LegalKind.privacy)),
+                      Text(' و', style: TextStyle(fontSize: 12, color: colors.textSoft)),
+                      _linkText(colors, 'شروط الاستخدام', () => openLegal(context, LegalKind.terms)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 4),
         PrimaryButton(
           label: tab == 'login' ? 'تسجيل الدخول' : 'إنشاء حساب',
@@ -246,6 +326,16 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Text('← العودة', style: TextStyle(color: colors.gold, fontSize: 12)),
         ),
       ],
+    );
+  }
+
+  Widget _linkText(AppColors colors, String text, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(text, style: TextStyle(fontSize: 12, color: colors.gold, fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+      ),
     );
   }
 

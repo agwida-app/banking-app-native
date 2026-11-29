@@ -112,10 +112,10 @@ class _StatsTab extends StatelessWidget {
 
   static const List<Color> _chartPalette = [
     Color(0xFFC9A84C),
-    Color(0xFF2ECC71),
+    Color(0xFF1E8E4E),
     Color(0xFF8C6EE6),
     Color(0xFF4AA8E0),
-    Color(0xFFF39C12),
+    Color(0xFFB26A00),
   ];
 
   static const _arMonthsShort = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
@@ -182,11 +182,11 @@ class _StatsTab extends StatelessWidget {
               alignment: WrapAlignment.center,
               children: [
                 StatCard(icon: Icons.confirmation_number_outlined, value: '${subs.length}', label: 'إجمالي الأكواد', valueColor: colors.gold, colors: colors),
-                StatCard(icon: Icons.check_circle, value: '$active', label: 'مشتركون نشطون', valueColor: const Color(0xFF2ECC71), colors: colors),
-                StatCard(icon: Icons.cancel, value: '$expired', label: 'منتهية', valueColor: const Color(0xFFE74C3C), colors: colors),
-                StatCard(icon: Icons.lock_open, value: '$free', label: 'أكواد متاحة', valueColor: const Color(0xFFF39C12), colors: colors),
+                StatCard(icon: Icons.check_circle, value: '$active', label: 'مشتركون نشطون', valueColor: const Color(0xFF1E8E4E), colors: colors),
+                StatCard(icon: Icons.cancel, value: '$expired', label: 'منتهية', valueColor: const Color(0xFFC0392B), colors: colors),
+                StatCard(icon: Icons.lock_open, value: '$free', label: 'أكواد متاحة', valueColor: const Color(0xFFB26A00), colors: colors),
                 StatCard(icon: Icons.payments, value: '${totalRevenue.toStringAsFixed(0)} د.ل', label: 'إجمالي الإيرادات', valueColor: colors.gold, colors: colors),
-                StatCard(icon: Icons.calendar_month, value: '${thisMonthRevenue.toStringAsFixed(0)} د.ل', label: 'إيرادات هذا الشهر', valueColor: const Color(0xFF2ECC71), colors: colors),
+                StatCard(icon: Icons.calendar_month, value: '${thisMonthRevenue.toStringAsFixed(0)} د.ل', label: 'إيرادات هذا الشهر', valueColor: const Color(0xFF1E8E4E), colors: colors),
               ],
             ),
             if (planEntries.isNotEmpty) ...[
@@ -491,7 +491,7 @@ class _SubsTabState extends State<_SubsTab> {
                             ],
                           ),
                         ),
-                        Text('${plan.price} د.ل', style: const TextStyle(color: Color(0xFF2ECC71), fontWeight: FontWeight.w900, fontSize: 16)),
+                        Text('${plan.price} د.ل', style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w900, fontSize: 16)),
                       ],
                     ),
                   ),
@@ -553,7 +553,7 @@ class _SubsTabState extends State<_SubsTab> {
                       child: Row(
                         children: [
                           Expanded(child: Text(p.label, style: TextStyle(color: plan == p.id ? colors.gold : colors.text))),
-                          Text('${p.price} د.ل', style: const TextStyle(color: Color(0xFF2ECC71), fontWeight: FontWeight.w700)),
+                          Text('${p.price} د.ل', style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -659,10 +659,10 @@ class _SubsTabState extends State<_SubsTab> {
     final deviceCount = sub.devices.length;
 
     final (chipBg, chipBorder, chipText, chipIcon, chipLabel) = isActive
-        ? (const Color(0x1A2ECC71), const Color(0x4D2ECC71), const Color(0xFF2ECC71), Icons.check_circle, 'مفعّل')
+        ? (const Color(0x1A1E8E4E), const Color(0x4D1E8E4E), const Color(0xFF1E8E4E), Icons.check_circle, 'مفعّل')
         : isFree
             ? (const Color(0x1AC9A84C), const Color(0x4DC9A84C), const Color(0xFFC9A84C), Icons.lock_open, 'متاح')
-            : (const Color(0x1AE74C3C), const Color(0x4DE74C3C), const Color(0xFFE74C3C), Icons.cancel, 'منتهي');
+            : (const Color(0x1AC0392B), const Color(0x4DC0392B), const Color(0xFFC0392B), Icons.cancel, 'منتهي');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -785,10 +785,10 @@ class _SubsTabState extends State<_SubsTab> {
                 label: const Text('إعادة ضبط الأجهزة', style: TextStyle(fontSize: 12)),
               ),
               OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0x4DE74C3C))),
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0x4DC0392B))),
                 onPressed: () => _deleteSub(sub.id),
-                icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFE74C3C)),
-                label: const Text('حذف', style: TextStyle(fontSize: 12, color: Color(0xFFE74C3C))),
+                icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFC0392B)),
+                label: const Text('حذف', style: TextStyle(fontSize: 12, color: Color(0xFFC0392B))),
               ),
             ],
           ),

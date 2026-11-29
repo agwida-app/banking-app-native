@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,12 +13,23 @@ class _Row {
   final String label;
   final String value;
   final bool canCopy;
-  const _Row(this.label, this.value, {this.canCopy = false});
+  final bool sensitive;
+  const _Row(this.label, this.value, {this.canCopy = false, this.sensitive = false});
 }
 
-class ClientDetailScreen extends StatelessWidget {
+Timer? _clipboardTimer;
+
+class ClientDetailScreen extends StatefulWidget {
   final Client client;
   const ClientDetailScreen({super.key, required this.client});
+
+  @override
+  State<ClientDetailScreen> createState() => _ClientDetailScreenState();
+}
+
+class _ClientDetailScreenState extends State<ClientDetailScreen> {
+  Client get client => widget.client;
+  bool _revealSensitive = false;
 
   String _fmt(Timestamp? ts) {
     if (ts == null) return '—';
@@ -24,7 +37,7 @@ class ClientDetailScreen extends StatelessWidget {
     return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> _delete() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -52,10 +65,18 @@ class ClientDetailScreen extends StatelessWidget {
     }
   }
 
-  void _copy(BuildContext context, String value, String label) {
+  void _copy(String value, String label) {
     if (value.isEmpty || value == '—') return;
     Clipboard.setData(ClipboardData(text: value));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم نسخ $label')));
+    // Copied card data shouldn't linger on the clipboard for other apps to read.
+    _clipboardTimer?.cancel();
+    _clipboardTimer = Timer(const Duration(seconds: 45), () async {
+      try {
+        final current = await Clipboard.getData(Clipboard.kTextPlain);
+        if (current?.text == value) await Clipboard.setData(const ClipboardData(text: ''));
+      } catch (_) {}
+    });
   }
 
   @override
@@ -76,7 +97,7 @@ class ClientDetailScreen extends StatelessWidget {
       _Row('نوع الحجز', client.paymentType.isEmpty ? '—' : client.paymentType),
       _Row('حالة البطاقة', client.cardBooked ? 'تم الحجز' : 'لم يتم'),
       _Row('تاريخ الحجز', client.bookingDate.isEmpty ? '—' : client.bookingDate),
-      _Row('الرقم السري', client.pinCode.isEmpty ? '—' : client.pinCode, canCopy: true),
+      _Row('الرقم السري', client.pinCode.isEmpty ? '—' : client.pinCode, canCopy: true, sensitive: true),
       _Row('حالة البيع', client.isSold ? 'تم البيع' : 'لم يُباع'),
       _Row('بيعت إلى', client.soldTo.isEmpty ? '—' : client.soldTo),
       _Row('ملاحظات', client.notes.isEmpty ? '—' : client.notes),
@@ -100,8 +121,8 @@ class ClientDetailScreen extends StatelessWidget {
         title: Text(client.name),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline, color: Color(0xFFE74C3C)),
-            onPressed: () => _delete(context),
+            icon: const Icon(Icons.delete_outline, color: Color(0xFFC0392B)),
+            onPressed: _delete,
           ),
         ],
       ),
@@ -133,14 +154,23 @@ class ClientDetailScreen extends StatelessWidget {
                         children: [
                           SizedBox(width: 110, child: Text(r.label, style: TextStyle(fontSize: 12, color: colors.textMuted))),
                           Expanded(
-                            child: Text(r.value, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: colors.text)),
+                            child: Text(
+                              r.sensitive && !_revealSensitive && r.value != '—' ? '••••' : r.value,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(fontSize: 13, color: colors.text),
+                            ),
                           ),
+                          if (r.sensitive && r.value != '—')
+                            IconButton(
+                              tooltip: _revealSensitive ? 'إخفاء' : 'إظهار',
+                              icon: Icon(_revealSensitive ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                              onPressed: () => setState(() => _revealSensitive = !_revealSensitive),
+                            ),
                           if (r.canCopy && r.value != '—')
                             IconButton(
-                              iconSize: 16,
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.content_copy),
-                              onPressed: () => _copy(context, r.value, r.label),
+                              tooltip: 'نسخ',
+                              icon: const Icon(Icons.content_copy, size: 18),
+                              onPressed: () => _copy(r.value, r.label),
                             ),
                         ],
                       ),

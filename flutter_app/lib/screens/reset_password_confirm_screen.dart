@@ -53,8 +53,8 @@ class _ResetPasswordConfirmScreenState extends State<ResetPasswordConfirmScreen>
   }
 
   Future<void> _confirm() async {
-    if (newPassCtrl.text.length < 6) {
-      setState(() => err = 'كلمة المرور قصيرة (6+ أحرف)');
+    if (newPassCtrl.text.length < 8) {
+      setState(() => err = 'كلمة المرور قصيرة (8 أحرف على الأقل)');
       return;
     }
     if (newPassCtrl.text != confirmCtrl.text) {
@@ -69,7 +69,7 @@ class _ResetPasswordConfirmScreenState extends State<ResetPasswordConfirmScreen>
       await FirebaseAuth.instance.confirmPasswordReset(code: widget.oobCode, newPassword: newPassCtrl.text);
       setState(() => done = true);
     } on FirebaseAuthException catch (e) {
-      setState(() => err = e.message ?? 'حدث خطأ');
+      setState(() => err = e.code == 'weak-password' ? 'كلمة المرور ضعيفة' : (e.code == 'expired-action-code' ? 'انتهت صلاحية الرابط، اطلب رابطاً جديداً' : 'حدث خطأ، حاول مرة أخرى'));
     }
     if (mounted) setState(() => submitting = false);
   }

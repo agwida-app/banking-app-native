@@ -20,6 +20,13 @@ class ExpensesScreen extends StatefulWidget {
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
   String search = '';
+  bool _animateRows = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 900), () => _animateRows = false);
+  }
 
   void _addPerson() {
     final colors = context.read<ThemeController>().colors;
@@ -79,8 +86,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     'name': name,
                     'uid': user.uid,
                     'createdAt': FieldValue.serverTimestamp(),
-                  }).catchError((e) {
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحفظ: $e')));
+                  }).then((_) {}, onError: (_) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر الحفظ، حاول مرة أخرى')));
                   });
                   Navigator.pop(ctx);
                 },
@@ -195,14 +202,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           builder: (context, entriesSnap) {
             final allEntries = (entriesSnap.data?.docs ?? []).map((d) => LedgerEntry.fromDoc(d.id, d.data())).toList();
 
-            double balanceFor(String? personId) {
-              var net = 0.0;
-              for (final e in allEntries) {
-                if (e.personId != personId) continue;
-                net += e.type == LedgerEntryType.lana ? e.amount : -e.amount;
-              }
-              return net;
+            // One pass over all entries instead of one pass per person row.
+            final balances = <String, double>{};
+            for (final e in allEntries) {
+              balances[e.personId] = (balances[e.personId] ?? 0) + (e.type == LedgerEntryType.lana ? e.amount : -e.amount);
             }
+            double balanceFor(String? personId) => balances[personId] ?? 0;
 
             final q = search.trim().toLowerCase();
             final filteredPeople = q.isEmpty ? people : people.where((p) => p.name.toLowerCase().contains(q)).toList();
@@ -237,7 +242,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               : ListView.builder(
                                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
                                   itemCount: filteredPeople.length,
-                                  itemBuilder: (context, i) => _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id)),
+                                  itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id))),
                                 ),
                 ),
               ],
@@ -266,7 +271,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Widget _personCard(AppColors colors, LedgerPerson p, double balance) {
     final isZero = balance.abs() < 0.005;
     final isPositive = balance > 0;
-    final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF2ECC71) : const Color(0xFFE74C3C));
+    final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B));
     final label = isZero ? 'متصافي' : (isPositive ? 'لنا' : 'لهم');
 
     return Container(

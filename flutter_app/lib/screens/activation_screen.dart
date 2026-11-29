@@ -25,6 +25,8 @@ class ActivationScreen extends StatefulWidget {
 class _ActivationScreenState extends State<ActivationScreen> {
   final codeCtrl = TextEditingController();
   bool loading = false;
+  int _failures = 0;
+  DateTime? _lockedUntil;
 
   @override
   void dispose() {
@@ -49,6 +51,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
       _showMsg('خطأ', 'أدخل كود التفعيل');
       return;
     }
+    // Slows down code guessing from the app (the server enforces the real limit).
+    if (_lockedUntil != null && DateTime.now().isBefore(_lockedUntil!)) {
+      _showMsg('محاولات كثيرة', 'انتظر قليلاً ثم حاول مرة أخرى');
+      return;
+    }
     setState(() => loading = true);
     final db = FirebaseFirestore.instance;
     final user = widget.user;
@@ -56,6 +63,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
       final ref = db.collection('subscriptions').doc(trimmed);
       final snap = await ref.get();
       if (!snap.exists) {
+        if (++_failures >= 5) {
+          _failures = 0;
+          _lockedUntil = DateTime.now().add(const Duration(seconds: 60));
+        }
         _showMsg('خطأ', 'الكود غير صحيح');
         setState(() => loading = false);
         return;
@@ -81,8 +92,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
         'usedByEmail': user.identity,
       });
       _showMsg('تم التفعيل', 'مرحباً بك في إدارة بطاقاتك!');
-    } catch (e) {
-      _showMsg('خطأ', e.toString());
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied' && ++_failures >= 5) {
+        _failures = 0;
+        _lockedUntil = DateTime.now().add(const Duration(seconds: 60));
+      }
+      _showMsg('خطأ', e.code == 'unavailable' ? 'تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى' : 'تعذّر تفعيل الكود، تأكد منه وحاول مرة أخرى');
+    } catch (_) {
+      _showMsg('خطأ', 'حدث خطأ غير متوقع، حاول مرة أخرى');
     }
     if (mounted) setState(() => loading = false);
   }
@@ -144,7 +161,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         ),
                         onPressed: () => launchUrl(Uri.parse(whatsappUrl), mode: LaunchMode.externalApplication),
                         child: const Text('تواصل مع خدمة العملاء عبر واتساب',
-                            style: TextStyle(color: Color(0xFF25D366), fontSize: 14, fontWeight: FontWeight.w700)),
+                            style: TextStyle(color: kWhatsappText, fontSize: 14, fontWeight: FontWeight.w700)),
                       ),
                     ),
                     const SizedBox(height: 14),

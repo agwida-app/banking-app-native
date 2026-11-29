@@ -22,6 +22,14 @@ class LedgerPersonScreen extends StatefulWidget {
 }
 
 class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
+  bool _animateRows = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 900), () => _animateRows = false);
+  }
+
   void _openForm({LedgerEntry? existing}) {
     final colors = context.read<ThemeController>().colors;
     final amountCtrl = TextEditingController(text: existing?.amount.toStringAsFixed(2));
@@ -69,12 +77,12 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _typeButton(colors, 'لنا', const Color(0xFF2ECC71), type == LedgerEntryType.lana,
+                      child: _typeButton(colors, 'لنا', const Color(0xFF1E8E4E), type == LedgerEntryType.lana,
                           () => setSheetState(() => type = LedgerEntryType.lana)),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _typeButton(colors, 'لهم', const Color(0xFFE74C3C), type == LedgerEntryType.lahom,
+                      child: _typeButton(colors, 'لهم', const Color(0xFFC0392B), type == LedgerEntryType.lahom,
                           () => setSheetState(() => type = LedgerEntryType.lahom)),
                     ),
                   ],
@@ -260,7 +268,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
         title: Text(widget.person.name),
         actions: [
           IconButton(icon: const Icon(Icons.share_outlined), onPressed: _shareStatement),
-          IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFE74C3C)), onPressed: _deletePerson),
+          IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFC0392B)), onPressed: _deletePerson),
         ],
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -282,7 +290,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
           final balance = entries.fold<double>(0, (s, e) => s + (e.type == LedgerEntryType.lana ? e.amount : -e.amount));
           final isZero = balance.abs() < 0.005;
           final isPositive = balance > 0;
-          final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF2ECC71) : const Color(0xFFE74C3C));
+          final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B));
           final label = isZero ? 'الحساب متصافٍ' : (isPositive ? 'لنا عنده' : 'له عندنا');
 
           return Stack(
@@ -319,7 +327,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                             : ListView.builder(
                                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
                                 itemCount: entries.length,
-                                itemBuilder: (context, i) => _entryCard(colors, entries[i]),
+                                itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _entryCard(colors, entries[i])),
                               ),
                   ),
                 ],
@@ -352,7 +360,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
 
   Widget _entryCard(AppColors colors, LedgerEntry e) {
     final isLana = e.type == LedgerEntryType.lana;
-    final color = isLana ? const Color(0xFF2ECC71) : const Color(0xFFE74C3C);
+    final color = isLana ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -388,10 +396,8 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                 Text(e.amount.toStringAsFixed(0), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14)),
                 const SizedBox(width: 2),
                 IconButton(
-                  icon: Icon(Icons.delete_outline, size: 18, color: colors.textMuted),
-                  splashRadius: 18,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  tooltip: 'حذف المعاملة',
+                  icon: Icon(Icons.delete_outline, size: 20, color: colors.textMuted),
                   onPressed: () => _deleteEntry(e),
                 ),
               ],

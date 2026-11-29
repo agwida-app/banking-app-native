@@ -69,20 +69,20 @@ class OfflineBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0x1AF39C12),
-        border: Border.all(color: const Color(0x4DF39C12)),
+        color: const Color(0x1AB26A00),
+        border: Border.all(color: const Color(0x4DB26A00)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.wifi_off, size: 14, color: Color(0xFFF39C12)),
+          Icon(Icons.wifi_off, size: 14, color: Color(0xFFB26A00)),
           SizedBox(width: 6),
           Flexible(
             child: Text(
               'غير متصل بالإنترنت — التغييرات ستُحفظ وتتزامن تلقائياً عند رجوع الاتصال',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFFF39C12), fontSize: 11.5, fontWeight: FontWeight.w600),
+              style: TextStyle(color: Color(0xFFB26A00), fontSize: 11.5, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -242,7 +242,7 @@ class MessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? const Color(0xFFE74C3C) : const Color(0xFF2ECC71);
+    final color = isError ? const Color(0xFFC0392B) : const Color(0xFF1E8E4E);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
@@ -340,6 +340,35 @@ class _CountUpText extends StatelessWidget {
         final numText = isDecimal ? v.toStringAsFixed(match.group(1)!.length - 1) : v.round().toString();
         return Text('$prefix$numText$suffix', style: style);
       },
+    );
+  }
+}
+
+/// Fades and slides a list row in the first time it is built. Rows that are
+/// already on screen keep their final state across stream updates, so only
+/// newly added items animate. Delay is capped so long lists don't lag.
+class FadeSlideIn extends StatelessWidget {
+  final int index;
+  final Widget child;
+
+  /// Pass false once the screen has settled so rows that scroll back into
+  /// view don't replay the entrance animation.
+  final bool animate;
+  const FadeSlideIn({super.key, required this.index, required this.child, this.animate = true});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate) return child;
+    final delay = Duration(milliseconds: 28 * (index > 10 ? 10 : index));
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 280) + delay,
+      curve: Interval(delay.inMilliseconds / (280 + delay.inMilliseconds), 1, curve: Curves.easeOutCubic),
+      builder: (context, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child),
+      ),
+      child: child,
     );
   }
 }

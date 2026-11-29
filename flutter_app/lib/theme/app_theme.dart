@@ -52,7 +52,7 @@ const darkColors = AppColors(
   goldSoft: Color(0x1A3B5B82),
   text: Color(0xFF1C2B3A),
   textSoft: Color(0xFF46566B),
-  textMuted: Color(0xFF6B7A94),
+  textMuted: Color(0xFF58667E),
   inputBg: Color(0x0A1C2B3A),
   inputBorder: Color(0x1F1C2B3A),
   overlay: Color(0x14000000),
@@ -67,13 +67,13 @@ const lightColors = AppColors(
   mode: 'light',
   bg: Color(0xFFF5F3ED),
   card: Color(0xFFFFFFFF),
-  border: Color(0x59A8843A),
-  borderSoft: Color(0x40A8843A),
-  gold: Color(0xFFA8843A),
-  goldSoft: Color(0x1AA8843A),
+  border: Color(0x598A6A22),
+  borderSoft: Color(0x408A6A22),
+  gold: Color(0xFF8A6A22),
+  goldSoft: Color(0x1A8A6A22),
   text: Color(0xFF0A1628),
   textSoft: Color(0xFF33415C),
-  textMuted: Color(0xFF6B7A94),
+  textMuted: Color(0xFF58667E),
   inputBg: Color(0x0A0A1628),
   inputBorder: Color(0x1F0A1628),
   overlay: Color(0x14000000),
@@ -83,6 +83,13 @@ const lightColors = AppColors(
   fieldText: Color(0xFF0A1628),
   fieldBorder: Color(0x330A1628),
 );
+
+// Status colors tuned to pass WCAG AA (4.5:1) as text on the white/cream
+// surfaces; the previous bright greens/reds/ambers were ~2-3.8:1.
+const kGreen = Color(0xFF1E8E4E);
+const kRed = Color(0xFFC0392B);
+const kAmber = Color(0xFFB26A00);
+const kWhatsappText = Color(0xFF0B7A5E);
 
 const _themeKey = 'app_theme_mode';
 

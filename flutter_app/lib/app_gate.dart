@@ -23,7 +23,7 @@ String _deviceType() => Platform.isIOS ? 'iPhone' : 'Android';
 
 String _generateDeviceId() {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  final rnd = Random();
+  final rnd = Random.secure();
   final rand = List.generate(9, (_) => chars[rnd.nextInt(chars.length)]).join();
   return 'dev_${rand}_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
 }
@@ -43,18 +43,22 @@ class _AppGateState extends State<AppGate> {
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subSub;
 
   @override
   void initState() {
     super.initState();
-    FirebaseAuth.instance.authStateChanges().listen((u) {
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
+      // Always drop the previous user's subscription listener first, so a
+      // stale stream can never push state for an account that signed out.
+      _subSub?.cancel();
+      _subSub = null;
       setState(() {
         user = u;
         ready = true;
-        if (u == null) {
-          subStatus = null;
-          subDays = null;
-        }
+        subStatus = null;
+        subDays = null;
       });
       if (u != null) _watchSubscription(u);
     });
@@ -70,6 +74,8 @@ class _AppGateState extends State<AppGate> {
   }
 
   void _handleLink(Uri uri) {
+    // Only act on the password-reset links Firebase emails for this project.
+    if (uri.scheme != 'https' || uri.host != 'agwida-39e21.firebaseapp.com') return;
     if (uri.queryParameters['mode'] != 'resetPassword') return;
     final oobCode = uri.queryParameters['oobCode'];
     if (oobCode == null) return;
@@ -81,6 +87,8 @@ class _AppGateState extends State<AppGate> {
   @override
   void dispose() {
     _linkSub?.cancel();
+    _authSub?.cancel();
+    _subSub?.cancel();
     super.dispose();
   }
 
@@ -93,12 +101,12 @@ class _AppGateState extends State<AppGate> {
       return;
     }
 
-    FirebaseFirestore.instance
+    _subSub = FirebaseFirestore.instance
         .collection('subscriptions')
         .where('usedBy', isEqualTo: u.uid)
         .snapshots()
         .listen((snap) async {
-      if (!mounted) return;
+      if (!mounted || user?.uid != u.uid) return;
       if (snap.docs.isEmpty) {
         setState(() => subStatus = 'none');
         return;

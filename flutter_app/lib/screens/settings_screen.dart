@@ -1,11 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_gate.dart' show adminUid;
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart' show whatsappUrl;
+import 'legal_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -62,9 +65,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         nameMsg = 'تم حفظ الاسم';
         nameMsgIsError = false;
       });
-    } catch (e) {
+    } catch (_) {
       setState(() {
-        nameMsg = e.toString();
+        nameMsg = 'تعذّر حفظ الاسم، حاول مرة أخرى';
         nameMsgIsError = true;
       });
     }
@@ -79,9 +82,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
       return;
     }
-    if (newPwCtrl.text.length < 6) {
+    if (newPwCtrl.text.length < 8) {
       setState(() {
-        pwMsg = 'كلمة المرور الجديدة 6 أحرف على الأقل';
+        pwMsg = 'كلمة المرور الجديدة 8 أحرف على الأقل';
         pwMsgIsError = true;
       });
       return;
@@ -114,13 +117,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'wrong-password': 'كلمة المرور الحالية غير صحيحة',
         'invalid-credential': 'كلمة المرور الحالية غير صحيحة',
         'too-many-requests': 'محاولات كثيرة، حاول لاحقاً',
+        'network-request-failed': 'تحقق من اتصالك بالإنترنت',
+        'weak-password': 'كلمة المرور ضعيفة',
       };
       setState(() {
-        pwMsg = m[e.code] ?? e.message;
+        pwMsg = m[e.code] ?? 'تعذّر تغيير كلمة المرور';
         pwMsgIsError = true;
       });
     }
     if (mounted) setState(() => savingPassword = false);
+  }
+
+  Future<void> _deleteAllOwned(FirebaseFirestore db, String collection, String uid) async {
+    while (true) {
+      final snap = await db.collection(collection).where('uid', isEqualTo: uid).limit(400).get();
+      if (snap.docs.isEmpty) return;
+      final batch = db.batch();
+      for (final d in snap.docs) {
+        batch.delete(d.reference);
+      }
+      await batch.commit();
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final password = await showDialog<String>(context: context, builder: (_) => const _DeleteAccountDialog());
+    if (password == null || !mounted) return;
+
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+    );
+    var failed = '';
+    try {
+      final user = FirebaseAuth.instance.currentUser!;
+      await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: password));
+      final db = FirebaseFirestore.instance;
+      // Keep the redeemed-code record (so a code can't be reused) but strip
+      // the personal data from it.
+      final subs = await db.collection('subscriptions').where('usedBy', isEqualTo: user.uid).get();
+      for (final d in subs.docs) {
+        await d.reference.update({'usedByEmail': null, 'devices': {}});
+      }
+      for (final c in ['clients', 'ledgerEntries', 'ledgerPeople']) {
+        await _deleteAllOwned(db, c, user.uid);
+      }
+      for (final path in ['users/${user.uid}', 'registeredUsers/${user.uid}']) {
+        try {
+          await db.doc(path).delete();
+        } catch (_) {}
+      }
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      failed = (e.code == 'wrong-password' || e.code == 'invalid-credential')
+          ? 'كلمة المرور غير صحيحة'
+          : (e.code == 'network-request-failed' ? 'تحقق من اتصالك بالإنترنت' : 'تعذّر حذف الحساب، حاول مرة أخرى');
+    } catch (_) {
+      failed = 'تعذّر حذف الحساب، حاول مرة أخرى';
+    }
+    rootNav.pop();
+    if (failed.isNotEmpty) messenger.showSnackBar(SnackBar(content: Text(failed)));
+  }
+
+  Widget _legalRow(AppColors colors, IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: colors.textSoft),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: TextStyle(color: colors.text, fontSize: 14))),
+            Icon(Icons.chevron_left, size: 20, color: colors.textMuted),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _sectionCard(
@@ -245,14 +322,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: () => launchUrl(Uri.parse(whatsappUrl), mode: LaunchMode.externalApplication),
-                icon: const Icon(Icons.chat_outlined, size: 18, color: Color(0xFF25D366)),
+                icon: const Icon(Icons.chat_outlined, size: 18, color: kWhatsappText),
                 label: const Text('تواصل مع خدمة العملاء عبر واتساب',
-                    style: TextStyle(color: Color(0xFF25D366), fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: kWhatsappText, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
+          _sectionCard(
+            colors,
+            title: 'قانوني',
+            icon: Icons.gavel_outlined,
+            children: [
+              _legalRow(colors, Icons.privacy_tip_outlined, 'سياسة الخصوصية', () => openLegal(context, LegalKind.privacy)),
+              Divider(height: 1, color: colors.borderSoft),
+              _legalRow(colors, Icons.description_outlined, 'شروط الاستخدام', () => openLegal(context, LegalKind.terms)),
+            ],
+          ),
+          if (user != null && user.uid != adminUid)
+            _sectionCard(
+              colors,
+              title: 'حذف الحساب',
+              icon: Icons.delete_forever_outlined,
+              children: [
+                Text('يحذف حسابك وجميع بياناتك (العملاء ودفتر الحسابات) نهائياً ولا يمكن التراجع عنه.',
+                    style: TextStyle(color: colors.textMuted, fontSize: 12, height: 1.6)),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: kRed.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: _deleteAccount,
+                  icon: const Icon(Icons.delete_outline, size: 18, color: kRed),
+                  label: const Text('حذف حسابي نهائياً', style: TextStyle(color: kRed, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _pw = TextEditingController();
+
+  @override
+  void dispose() {
+    _pw.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.watch<ThemeController>().colors;
+    return AlertDialog(
+      title: const Text('حذف الحساب نهائياً؟'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('سيُحذف حسابك وكل عملائك ودفتر حساباتك ولا يمكن استرجاعها. أدخل كلمة المرور للتأكيد.',
+              style: TextStyle(fontSize: 13, height: 1.6, color: colors.textSoft)),
+          const SizedBox(height: 14),
+          ThemedField(label: 'كلمة المرور', controller: _pw, colors: colors, obscure: true),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        TextButton(
+          onPressed: () {
+            if (_pw.text.isEmpty) return;
+            Navigator.pop(context, _pw.text);
+          },
+          child: const Text('حذف نهائياً', style: TextStyle(color: kRed, fontWeight: FontWeight.w800)),
+        ),
+      ],
     );
   }
 }
