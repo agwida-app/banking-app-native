@@ -24,9 +24,12 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      # Pinned: Flutter 3.50 requires Gradle 9.3.1+/AGP 9, which this project
+      # hasn't been migrated to. 3.47.8 is the version the last good builds used.
       - uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          flutter-version: "3.47.8"
           cache: true
 
       - name: Decode upload keystore
