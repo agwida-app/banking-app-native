@@ -42,13 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _selectTab(int i) {
     if (i == navIndex) return;
     HapticFeedback.selectionClick();
-    // Adjacent tabs slide like WhatsApp; far jumps skip the in-between
-    // pages so their streams aren't all spun up for nothing.
-    if ((i - navIndex).abs() == 1) {
-      _pageController.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-    } else {
-      _pageController.jumpToPage(i);
-    }
+    // Every tab change uses the same slide, near or far, so moving around
+    // the app always feels the same.
+    _pageController.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -686,7 +682,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           ],
         ),
         Positioned(
-          bottom: 16,
+          bottom: 22,
           left: 16,
           child: FloatingActionButton(
             backgroundColor: colors.gold,

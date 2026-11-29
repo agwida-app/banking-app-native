@@ -156,7 +156,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   Widget _addFab(AppColors colors) {
     return Positioned(
-      bottom: 16,
+      bottom: 28 + MediaQuery.paddingOf(context).bottom,
       left: 16,
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
@@ -240,7 +240,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           : filteredPeople.isEmpty
                               ? Center(child: Text('لا توجد نتائج', style: TextStyle(color: colors.textMuted)))
                               : ListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                                  padding: EdgeInsets.fromLTRB(16, 4, 16, 100 + MediaQuery.paddingOf(context).bottom),
                                   itemCount: filteredPeople.length,
                                   itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id))),
                                 ),

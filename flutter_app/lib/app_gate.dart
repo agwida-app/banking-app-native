@@ -15,6 +15,8 @@ import 'screens/reset_password_confirm_screen.dart';
 import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/common.dart';
+import 'widgets/welcome_overlay.dart';
 
 const adminUid = 'yel5HGeqTfXRUmraIzfZK4XVhrS2';
 
@@ -33,6 +35,8 @@ class _AppGateState extends State<AppGate> {
   bool isTrial = false;
   bool wasTrial = false;
   String? _registeredSubId;
+  // Greet the user with the logo animation each time they enter the app.
+  bool _welcomePending = false;
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
@@ -47,6 +51,7 @@ class _AppGateState extends State<AppGate> {
       // stale stream can never push state for an account that signed out.
       _subSub?.cancel();
       _subSub = null;
+      final isNewEntry = u != null && u.uid != user?.uid;
       setState(() {
         user = u;
         ready = true;
@@ -54,6 +59,7 @@ class _AppGateState extends State<AppGate> {
         subDays = null;
         isTrial = false;
         wasTrial = false;
+        if (isNewEntry) _welcomePending = true;
       });
       _registeredSubId = null;
       if (u != null) {
@@ -177,13 +183,25 @@ class _AppGateState extends State<AppGate> {
   @override
   Widget build(BuildContext context) {
     final colors = context.watch<ThemeController>().colors;
+    // Every switch between the entry screens (splash, sign-in, activation,
+    // home) cross-fades the same way instead of cutting abruptly.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 380),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: fadeSlideTransition,
+      child: _screen(colors),
+    );
+  }
 
+  Widget _screen(AppColors colors) {
     if (!ready || registrationInProgress.value || (user != null && subStatus == null)) {
-      return _SplashLoading(colors: colors);
+      return _SplashLoading(key: const ValueKey('splash'), colors: colors);
     }
 
     if (user != null && subStatus == 'device_limit') {
       return Scaffold(
+        key: const ValueKey('device_limit'),
         backgroundColor: colors.bg,
         body: Center(
           child: Padding(
@@ -215,11 +233,26 @@ class _AppGateState extends State<AppGate> {
       );
     }
 
-    if (user == null) return const AuthScreen();
+    if (user == null) return const AuthScreen(key: ValueKey('auth'));
     if (subStatus == 'none' || subStatus == 'expired') {
-      return ActivationScreen(user: user!, subStatus: subStatus!, wasTrial: wasTrial);
+      return ActivationScreen(key: const ValueKey('activation'), user: user!, subStatus: subStatus!, wasTrial: wasTrial);
     }
-    return HomeScreen(subDays: subDays, isAdmin: user!.uid == adminUid, isTrial: isTrial);
+    return Stack(
+      key: ValueKey('home_${user!.uid}'),
+      children: [
+        HomeScreen(subDays: subDays, isAdmin: user!.uid == adminUid, isTrial: isTrial),
+        if (_welcomePending)
+          Positioned.fill(
+            child: WelcomeOverlay(
+              colors: colors,
+              name: user!.displayName,
+              onDone: () {
+                if (mounted) setState(() => _welcomePending = false);
+              },
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -231,7 +264,7 @@ class AdminRoute extends StatelessWidget {
 
 class _SplashLoading extends StatefulWidget {
   final AppColors colors;
-  const _SplashLoading({required this.colors});
+  const _SplashLoading({super.key, required this.colors});
 
   @override
   State<_SplashLoading> createState() => _SplashLoadingState();
@@ -261,8 +294,8 @@ class _SplashLoadingState extends State<_SplashLoading> with SingleTickerProvide
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.credit_card, size: 56, color: colors.gold),
-                const SizedBox(height: 14),
+                const AppLogo(size: 96),
+                const SizedBox(height: 16),
                 Text('إدارة بطاقاتك', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: colors.text)),
                 const SizedBox(height: 24),
                 SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: colors.gold)),

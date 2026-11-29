@@ -372,3 +372,29 @@ class FadeSlideIn extends StatelessWidget {
     );
   }
 }
+
+/// The one transition used whenever content is swapped in place (admin tabs,
+/// entry screens): a short fade with a slight upward slide, so every change
+/// of view in the app moves the same way.
+Widget fadeSlideTransition(Widget child, Animation<double> animation) {
+  return FadeTransition(
+    opacity: animation,
+    child: SlideTransition(
+      position: Tween<Offset>(begin: const Offset(0, 0.025), end: Offset.zero).animate(animation),
+      child: child,
+    ),
+  );
+}
+
+/// The app logo, clipped to its circle.
+class AppLogo extends StatelessWidget {
+  final double size;
+  const AppLogo({super.key, this.size = 96});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: Image.asset('assets/images/logo.png', width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+    );
+  }
+}

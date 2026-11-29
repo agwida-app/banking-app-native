@@ -325,7 +325,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                                 ),
                               )
                             : ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                                padding: EdgeInsets.fromLTRB(16, 0, 16, 100 + MediaQuery.paddingOf(context).bottom),
                                 itemCount: entries.length,
                                 itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _entryCard(colors, entries[i])),
                               ),
@@ -333,7 +333,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                 ],
               ),
               Positioned(
-                bottom: 16,
+                bottom: 28 + MediaQuery.paddingOf(context).bottom,
                 left: 16,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(28),

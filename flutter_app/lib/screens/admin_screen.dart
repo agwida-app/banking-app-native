@@ -70,13 +70,22 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ),
           Expanded(
-            child: switch (tab) {
-              'stats' => const AdminStatsTab(),
-              'customers' => const AdminCustomersTab(),
-              'offers' => const AdminOffersTab(),
-              'notify' => const AdminNotifyTab(),
-              _ => const _SubsTab(),
-            },
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: fadeSlideTransition,
+              child: KeyedSubtree(
+                key: ValueKey(tab),
+                child: switch (tab) {
+                  'stats' => const AdminStatsTab(),
+                  'customers' => const AdminCustomersTab(),
+                  'offers' => const AdminOffersTab(),
+                  'notify' => const AdminNotifyTab(),
+                  _ => const _SubsTab(),
+                },
+              ),
+            ),
           ),
         ],
       ),
