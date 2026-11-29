@@ -58,7 +58,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       // indefinitely while offline.
       FirebaseFirestore.instance.collection('clients').doc(client.id).delete().catchError((e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحذف: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
         }
       });
       if (context.mounted) Navigator.pop(context);

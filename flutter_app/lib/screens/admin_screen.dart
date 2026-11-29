@@ -318,7 +318,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
         'invalid-credential': 'كلمة المرور الحالية غير صحيحة',
         'too-many-requests': 'محاولات كثيرة، حاول لاحقاً',
       };
-      setState(() => err = m[e.code] ?? e.message);
+      setState(() => err = m[e.code] ?? 'تعذّر تغيير كلمة المرور');
     }
     if (mounted) setState(() => saving = false);
   }

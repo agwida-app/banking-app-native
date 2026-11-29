@@ -115,7 +115,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
             'createdAt': FieldValue.serverTimestamp(),
           });
     future.catchError((e) {
-      if (mounted) _err(e.toString());
+      if (mounted) _err('تعذر الحفظ، حاول مرة أخرى');
     });
     Navigator.pop(context);
   }

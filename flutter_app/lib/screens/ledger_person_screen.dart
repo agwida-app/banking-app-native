@@ -141,7 +141,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                         ? col.doc(existing.id).update(data)
                         : col.add({...data, 'uid': user.uid, 'createdAt': FieldValue.serverTimestamp()});
                     future.catchError((e) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحفظ: $e')));
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحفظ، حاول مرة أخرى')));
                     });
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -183,7 +183,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
     );
     if (confirm == true) {
       FirebaseFirestore.instance.collection('ledgerEntries').doc(e.id).delete().catchError((err) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحذف: $err')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
       });
     }
   }
@@ -221,11 +221,11 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
       }
       batch.delete(db.collection('ledgerPeople').doc(widget.person.id));
       batch.commit().catchError((err) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحذف: $err')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
       });
       if (mounted) Navigator.pop(context);
     } catch (err) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر الحذف: $err')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
     }
   }
 
