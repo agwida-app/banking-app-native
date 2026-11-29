@@ -15,7 +15,7 @@ final registrationInProgress = ValueNotifier<bool>(false);
 
 /// SMS codes are sent by our server through the Libyan SMS provider (Resala).
 /// Flip to true once the provider is connected on the server.
-const phoneOtpEnabled = false;
+const phoneOtpEnabled = true;
 
 /// Accounts created from this date must confirm their email (and, when
 /// [phoneOtpEnabled], their phone) before using the app. Older accounts are
