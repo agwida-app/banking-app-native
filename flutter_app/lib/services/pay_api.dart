@@ -14,12 +14,32 @@ class PaymentStart {
   const PaymentStart(this.paymentId, this.url);
 }
 
+class PayMethod {
+  final int id;
+  final String name;
+  final String? logoUrl;
+  const PayMethod(this.id, this.name, this.logoUrl);
+}
+
 class PayApi {
   static const _pendingKey = 'pending_payment_id';
 
-  /// Starts a payment; the price is decided by the server.
-  static Future<PaymentStart> create() async {
-    final d = await apiPost('pay/create', {}, withAuth: true);
+  /// Online payment methods to offer (may be empty: then the customer
+  /// chooses on the payment page).
+  static Future<List<PayMethod>> methods() async {
+    final d = await apiPost('pay/methods', {}, withAuth: true);
+    final raw = (d['methods'] as List?) ?? const [];
+    return [
+      for (final m in raw)
+        if (m is Map && m['id'] is num && m['name'] is String)
+          PayMethod((m['id'] as num).toInt(), m['name'] as String, m['logoUrl'] as String?),
+    ];
+  }
+
+  /// Starts a payment (optionally for one [methodId]); the price is decided
+  /// by the server.
+  static Future<PaymentStart> create({int? methodId}) async {
+    final d = await apiPost('pay/create', {if (methodId != null) 'methodId': methodId}, withAuth: true);
     final start = PaymentStart(d['paymentId'] as String, d['url'] as String);
     await _setPending(start.paymentId);
     return start;
