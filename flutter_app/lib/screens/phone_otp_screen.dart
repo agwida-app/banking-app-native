@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../services/otp_api.dart';
 import '../services/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -18,7 +19,8 @@ enum PhoneOtpPurpose {
   reset,
 }
 
-/// Sends a 6-digit SMS code with Firebase Phone Auth and checks it.
+/// Sends a 6-digit SMS code (through our server and the Libyan SMS
+/// provider) and checks it.
 class PhoneOtpScreen extends StatefulWidget {
   final PhoneOtpPurpose purpose;
 
@@ -42,14 +44,13 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
   // phone -> code -> (reset only) password -> done
   String step = 'phone';
   String? _phone;
-  String? _verificationId;
-  int? _resendToken;
   int _wait = 0;
   Timer? _tick;
   bool loading = false;
   String err = '';
 
   bool get _isReset => widget.purpose == PhoneOtpPurpose.reset;
+  String get _purpose => _isReset ? 'reset' : 'link';
 
   @override
   void dispose() {
@@ -58,32 +59,10 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
     codeCtrl.dispose();
     passCtrl.dispose();
     confirmCtrl.dispose();
-    if (_isReset && step != 'done') _abandonReset();
     super.dispose();
   }
 
-  /// Leaving the reset flow half-way must not leave the user signed in.
-  void _abandonReset() {
-    if (phoneResetInProgress) {
-      phoneResetInProgress = false;
-      if (step == 'password') FirebaseAuth.instance.signOut();
-    }
-  }
-
-  static const _errors = {
-    'invalid-phone-number': 'رقم الهاتف غير صحيح',
-    'invalid-verification-code': 'الرمز غير صحيح',
-    'session-expired': 'انتهت صلاحية الرمز، اطلب رمزاً جديداً',
-    'too-many-requests': 'محاولات كثيرة، حاول لاحقاً',
-    'quota-exceeded': 'تعذّر إرسال الرسائل حالياً، حاول لاحقاً',
-    'network-request-failed': 'تحقق من اتصالك بالإنترنت',
-    'credential-already-in-use': 'هذا الرقم مرتبط بحساب آخر',
-    'provider-already-linked': 'تم ربط رقم هاتف بهذا الحساب مسبقاً',
-    'weak-password': 'كلمة المرور ضعيفة (8 أحرف على الأقل)',
-    'requires-recent-login': 'انتهت الجلسة، أعد المحاولة من البداية',
-  };
-
-  String _msg(Object e) => e is FirebaseAuthException ? (_errors[e.code] ?? 'حدث خطأ، حاول لاحقاً') : 'حدث خطأ، حاول لاحقاً';
+  String _msg(Object e) => e is OtpException ? e.message : 'حدث خطأ، حاول لاحقاً';
 
   void _startCooldown() {
     _tick?.cancel();
@@ -105,95 +84,55 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
       err = '';
       loading = true;
     });
-    _phone = phone;
-    await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: phone,
-      forceResendingToken: resend ? _resendToken : null,
-      timeout: const Duration(seconds: 60),
-      // Android can sometimes read the SMS itself and finish without typing.
-      verificationCompleted: (cred) => _useCredential(cred),
-      verificationFailed: (e) {
-        if (mounted) {
-          setState(() {
-            err = _msg(e);
-            loading = false;
-          });
-        }
-      },
-      codeSent: (id, token) {
-        if (!mounted) return;
-        _verificationId = id;
-        _resendToken = token;
-        setState(() {
-          step = 'code';
-          loading = false;
-        });
-        _startCooldown();
-      },
-      codeAutoRetrievalTimeout: (id) => _verificationId = id,
-    );
-  }
-
-  Future<void> _submitCode() async {
-    final code = codeCtrl.text.trim();
-    if (code.length != 6 || _verificationId == null) {
-      setState(() => err = 'أدخل الرمز المكوّن من 6 أرقام');
-      return;
-    }
-    await _useCredential(PhoneAuthProvider.credential(verificationId: _verificationId!, smsCode: code));
-  }
-
-  bool _busyWithCredential = false;
-
-  Future<void> _useCredential(PhoneAuthCredential cred) async {
-    if (_busyWithCredential || step == 'password' || step == 'done') return;
-    _busyWithCredential = true;
-    setState(() {
-      err = '';
-      loading = true;
-    });
     try {
-      if (_isReset) {
-        phoneResetInProgress = true;
-        final result = await FirebaseAuth.instance.signInWithCredential(cred);
-        final u = result.user;
-        final hasPassword = u?.providerData.any((p) => p.providerId == 'password') ?? false;
-        if (u == null || result.additionalUserInfo?.isNewUser == true || !hasPassword) {
-          // The number isn't attached to any account: remove what the
-          // sign-in just created and say so.
-          try {
-            if (result.additionalUserInfo?.isNewUser == true) await u?.delete();
-          } catch (_) {}
-          await FirebaseAuth.instance.signOut();
-          phoneResetInProgress = false;
-          setState(() {
-            err = 'هذا الرقم غير مرتبط بأي حساب';
-            step = 'phone';
-            loading = false;
-          });
-          return;
-        }
-        setState(() {
-          step = 'password';
-          loading = false;
-        });
-      } else {
-        await FirebaseAuth.instance.currentUser!.linkWithCredential(cred);
-        await FirebaseAuth.instance.currentUser!.reload();
-        _finish();
-      }
+      _phone = await OtpApi.send(phone, _purpose);
+      if (!mounted) return;
+      setState(() {
+        step = 'code';
+        loading = false;
+        if (resend) codeCtrl.clear();
+      });
+      _startCooldown();
     } catch (e) {
-      if (_isReset) {
-        phoneResetInProgress = false;
-      }
       if (mounted) {
         setState(() {
           err = _msg(e);
           loading = false;
         });
       }
-    } finally {
-      _busyWithCredential = false;
+    }
+  }
+
+  Future<void> _submitCode() async {
+    if (loading) return;
+    final code = codeCtrl.text.trim();
+    if (code.length != 6) {
+      setState(() => err = 'أدخل الرمز المكوّن من 6 أرقام');
+      return;
+    }
+    if (_isReset) {
+      // The code is checked together with the new password in one request.
+      setState(() {
+        err = '';
+        step = 'password';
+      });
+      return;
+    }
+    setState(() {
+      err = '';
+      loading = true;
+    });
+    try {
+      await OtpApi.verifyLink(_phone!, code);
+      await FirebaseAuth.instance.currentUser?.reload();
+      _finish();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          err = _msg(e);
+          loading = false;
+        });
+      }
     }
   }
 
@@ -210,21 +149,28 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
       err = '';
       loading = true;
     });
+    String? email;
     try {
-      final u = FirebaseAuth.instance.currentUser!;
-      await u.updatePassword(passCtrl.text);
-      phoneResetInProgress = false;
-      // The gate skipped this while the sign-in was unconfirmed.
-      touchProfile(u);
-      _finish();
+      email = await OtpApi.verifyReset(_phone!, codeCtrl.text.trim(), passCtrl.text);
     } catch (e) {
+      // Most failures are about the code: go back so it can be fixed.
       if (mounted) {
         setState(() {
           err = _msg(e);
           loading = false;
+          step = 'code';
         });
       }
+      return;
     }
+    try {
+      if (email != null) {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: passCtrl.text);
+      }
+    } catch (_) {
+      // The password was changed; signing in can still be done by hand.
+    }
+    _finish();
   }
 
   void _finish() {

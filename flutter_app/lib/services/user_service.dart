@@ -13,13 +13,8 @@ import '../models/subscription.dart';
 /// activation screen for a user who is about to receive a trial.
 final registrationInProgress = ValueNotifier<bool>(false);
 
-/// True while a phone-code sign-in for "forgot password" is being checked.
-/// AppGate must not create a profile for that sign-in until it is confirmed
-/// to belong to an existing account.
-bool phoneResetInProgress = false;
-
-/// SMS codes need the Firebase Blaze plan and the Phone sign-in provider.
-/// Flip to true once both are enabled in the Firebase console.
+/// SMS codes are sent by our server through the Libyan SMS provider (Resala).
+/// Flip to true once the provider is connected on the server.
 const phoneOtpEnabled = false;
 
 /// Accounts created from this date must confirm their email (and, when

@@ -70,9 +70,7 @@ class _AppGateState extends State<AppGate> {
       });
       _registeredSubId = null;
       if (u != null) {
-        // A phone-code sign-in for "forgot password" is confirmed by its own
-        // screen, which records the profile once it is a real account.
-        if (!phoneResetInProgress) touchProfile(u);
+        touchProfile(u);
         PushService.start();
         _watchSubscription(u);
       } else {
