@@ -35,11 +35,11 @@ class AdminStatsTab extends StatelessWidget {
             final newThisWeek = customers.where((c) => c.createdAt != null && now.difference(c.createdAt!).inDays < 7).length;
             final freeCodes = subs.where((s) => s.usedBy == null).length;
             final sold = subs.where((s) => s.usedBy != null).toList();
-            final totalRevenue = sold.fold<double>(0, (sum, s) => sum + planPrice(s.plan));
+            final totalRevenue = sold.fold<double>(0, (sum, s) => sum + subscriptionRevenue(s));
             final monthRevenue = sold.where((s) {
               final d = s.usedAt?.toDate();
               return d != null && d.year == now.year && d.month == now.month;
-            }).fold<double>(0, (sum, s) => sum + planPrice(s.plan));
+            }).fold<double>(0, (sum, s) => sum + subscriptionRevenue(s));
 
             final growth = _monthlyGrowth(customers);
             final maxGrowth = growth.fold<int>(1, (m, e) => e.value > m ? e.value : m);

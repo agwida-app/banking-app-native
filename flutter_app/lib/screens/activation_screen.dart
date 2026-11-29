@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../models/subscription.dart' show annualPriceText;
-import '../services/pay_api.dart' show onlinePaymentEnabled;
 import '../widgets/pay_now_card.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/offers_banner.dart';
 import 'auth_screen.dart' show whatsappUrl;
+import '../services/app_config.dart';
+import '../widgets/price_tag.dart';
 
 extension UserIdentity on User {
   /// A human-readable identity for a user — never null, unlike [User.email].
@@ -132,13 +132,16 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     const SizedBox(height: 20),
                     if (widget.subStatus == 'expired')
                       MessageBanner(text: widget.wasTrial ? 'انتهت تجربتك المجانية — اشترك للمتابعة' : 'انتهى اشتراكك — جدّد للمتابعة'),
-                    if (onlinePaymentEnabled) ...[
-                      PayNowCard(colors: colors),
-                      const SizedBox(height: 14),
-                      Text('أو فعّل بكود (هدية أو اشتراك مدفوع مسبقاً)', style: TextStyle(fontSize: 12, color: colors.textMuted)),
-                      const SizedBox(height: 10),
-                    ] else
-                      Container(
+                    ValueListenableBuilder<AppConfig>(
+                      valueListenable: appConfig,
+                      builder: (context, cfg, _) => cfg.paymentsEnabled
+                          ? Column(children: [
+                              PayNowCard(colors: colors),
+                              const SizedBox(height: 14),
+                              Text('أو فعّل بكود (هدية أو اشتراك مدفوع مسبقاً)', style: TextStyle(fontSize: 12, color: colors.textMuted)),
+                              const SizedBox(height: 10),
+                            ])
+                          : Container(
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 14),
                         padding: const EdgeInsets.all(14),
@@ -148,12 +151,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           children: [
                             Text('الاشتراك السنوي', style: TextStyle(fontSize: 13, color: colors.textSoft, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 4),
-                            Text(annualPriceText, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: colors.gold)),
+                            PriceTag(colors: colors, size: 24, showPeriod: true, alignment: MainAxisAlignment.center),
                             const SizedBox(height: 4),
                             Text('احصل على كود التفعيل عبر واتساب ثم أدخله هنا', style: TextStyle(fontSize: 12, color: colors.textMuted)),
                           ],
                         ),
                       ),
+                    ),
                     OffersBanner(colors: colors),
                     const SizedBox(height: 14),
                     Container(

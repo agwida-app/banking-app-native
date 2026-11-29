@@ -19,6 +19,7 @@ import 'services/user_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/common.dart';
 import 'widgets/welcome_overlay.dart';
+import 'services/app_config.dart';
 
 const adminUid = 'yel5HGeqTfXRUmraIzfZK4XVhrS2';
 
@@ -78,11 +79,19 @@ class _AppGateState extends State<AppGate> {
       }
     });
     registrationInProgress.addListener(_onRegistrationChanged);
+    appConfig.addListener(_onConfigChanged);
     _initDeepLinks();
   }
 
   bool _emailConfirmed(User u) => u.uid == adminUid || !needsVerification(u) || u.emailVerified;
-  bool _phoneConfirmed(User u) => u.uid == adminUid || !phoneOtpEnabled || !needsVerification(u) || u.phoneNumber != null;
+  bool _phoneConfirmed(User u) => u.uid == adminUid || !appConfig.value.phoneVerification || !needsVerification(u) || u.phoneNumber != null;
+
+  // The owner may switch phone verification on/off at any time.
+  void _onConfigChanged() {
+    final u = user;
+    if (!mounted || u == null) return;
+    setState(() => _phoneOk = _phoneConfirmed(u));
+  }
 
   void _onRegistrationChanged() {
     if (mounted) setState(() {});
@@ -135,6 +144,7 @@ class _AppGateState extends State<AppGate> {
   @override
   void dispose() {
     registrationInProgress.removeListener(_onRegistrationChanged);
+    appConfig.removeListener(_onConfigChanged);
     _linkSub?.cancel();
     _authSub?.cancel();
     _subSub?.cancel();
@@ -190,7 +200,7 @@ class _AppGateState extends State<AppGate> {
         final deviceId = await getOrCreateDeviceId();
         final devices = Map<String, dynamic>.from(data['devices'] ?? {});
         final known = devices.containsKey(deviceId);
-        if (!known && devices.length >= 7) {
+        if (!known && devices.length >= appConfig.value.maxDevices) {
           if (mounted) setState(() => subStatus = 'device_limit');
           return;
         }
@@ -272,7 +282,7 @@ class _AppGateState extends State<AppGate> {
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: colors.text)),
                 const SizedBox(height: 10),
                 Text(
-                  'اشتراكك مسجّل على 7 أجهزة وهو الحد الأقصى.\nتواصل مع المسؤول لإعادة ضبط أجهزتك.',
+                  'اشتراكك مسجّل على ${appConfig.value.maxDevices} أجهزة وهو الحد الأقصى.\nتواصل مع المسؤول لإعادة ضبط أجهزتك.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 14, color: colors.textMuted, height: 1.5),
                 ),

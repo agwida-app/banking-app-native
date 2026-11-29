@@ -78,6 +78,14 @@ await t("offers: users read, cannot write; admin writes", async () => { await as
 await t("notifications: users read, cannot write; admin writes", async () => { await assertFails(addDoc(collection(db("alice"), "notifications"), { title: "x" })); await assertSucceeds(addDoc(collection(db(ADMIN), "notifications"), { title: "x" })); await assertSucceeds(getDocs(collection(db("alice"), "notifications"))); });
 await t("affiliates: users cannot touch", async () => { await assertFails(setDoc(doc(db("alice"), "affiliates/A1"), { totalPaid: 99999 })); });
 await t("activityLog: cannot impersonate", async () => { await assertFails(addDoc(collection(db("alice"), "activityLog"), { performedByUid: ADMIN })); await assertSucceeds(addDoc(collection(db("alice"), "activityLog"), { performedByUid: "alice" })); });
+// ---- owner settings
+const unauth = env.unauthenticatedContext().firestore();
+await t("config: anyone reads (even signed out)", async () => { await assertSucceeds(getDoc(doc(unauth, "config/app"))); await assertSucceeds(getDoc(doc(db("alice"), "config/app"))); });
+await t("config: users cannot change price; admin can", async () => { await assertFails(setDoc(doc(db("alice"), "config/app"), { price: 1 })); await assertFails(setDoc(doc(unauth, "config/app"), { price: 1 })); await assertSucceeds(setDoc(doc(db(ADMIN), "config/app"), { price: 99, trialDays: 7, maxDevices: 2 })); });
+await t("trial follows owner setting: 7 days allowed now", () => assertSucceeds(setDoc(doc(db("gina"), "subscriptions/TRIAL_gina"), { code: "TRIAL_gina", plan: "trial", maxClients: 500, expiresAt: hours(24 * 7), usedBy: "gina", devices: {} })));
+await t("trial longer than owner setting refused", () => assertFails(setDoc(doc(db("hank"), "subscriptions/TRIAL_hank"), { code: "TRIAL_hank", plan: "trial", maxClients: 500, expiresAt: hours(24 * 8), usedBy: "hank", devices: {} })));
+await t("device limit follows owner setting (2)", async () => { await assertSucceeds(updateDoc(doc(db("alice"), "subscriptions/TAKEN"), { devices: { a: {}, b: {} } })); await assertFails(updateDoc(doc(db("alice"), "subscriptions/TAKEN"), { devices: { a: {}, b: {}, c: {} } })); });
+await t("payments: users cannot read or write; admin reads", async () => { await seed(async (d) => setDoc(doc(d, "payments/P1"), { uid: "alice", amount: 99 })); await assertFails(getDoc(doc(db("alice"), "payments/P1"))); await assertFails(setDoc(doc(db("alice"), "payments/P2"), { uid: "alice", status: "paid" })); await assertSucceeds(getDoc(doc(db(ADMIN), "payments/P1"))); });
 await t("unknown collection is denied", () => assertFails(getDoc(doc(db("alice"), "secrets/x"))));
 
 await env.cleanup();

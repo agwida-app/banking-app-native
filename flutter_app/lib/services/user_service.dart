@@ -7,18 +7,16 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/subscription.dart';
+import 'app_config.dart';
 
 /// True from the moment sign-up starts until the profile and free trial have
 /// been written, so the gate shows the splash instead of flashing the
 /// activation screen for a user who is about to receive a trial.
 final registrationInProgress = ValueNotifier<bool>(false);
 
-/// SMS codes are sent by our server through the Libyan SMS provider (Resala).
-/// Flip to true once the provider is connected on the server.
-const phoneOtpEnabled = true;
 
 /// Accounts created from this date must confirm their email (and, when
-/// [phoneOtpEnabled], their phone) before using the app. Older accounts are
+/// the owner turned phone verification on, their phone) before using the app. Older accounts are
 /// not interrupted.
 final verificationRequiredSince = DateTime.utc(2026, 11, 29);
 
@@ -89,12 +87,14 @@ Future<void> startFreeTrial(User user, String name) async {
   final used = deviceSnap.exists ? ((deviceSnap.data()?['count'] as num?)?.toInt() ?? 0) : 0;
   if (used >= maxTrialsPerDevice) return;
 
-  final expires = DateTime.now().add(const Duration(days: trialDays));
+  final days = appConfig.value.trialDays;
+  if (days <= 0) return; // trial turned off by the owner
+  final expires = DateTime.now().add(Duration(days: days));
   final batch = db.batch();
   batch.set(db.collection('subscriptions').doc('TRIAL_${user.uid}'), {
     'code': 'TRIAL_${user.uid}',
     'plan': trialPlanId,
-    'planLabel': 'تجربة مجانية ($trialDays أيام)',
+    'planLabel': 'تجربة مجانية ($days أيام)',
     'maxClients': 500,
     'expiresAt': Timestamp.fromDate(expires),
     'usedBy': user.uid,

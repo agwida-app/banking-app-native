@@ -16,8 +16,6 @@ const subPlans = [annualPlan];
 /// Free trial given automatically after registration.
 const trialDays = 3;
 
-/// Display text for the annual price.
-String get annualPriceText => '${annualPlan.price.toStringAsFixed(0)} د.ل / سنة';
 const trialPlanId = 'trial';
 
 /// Plans that were sold before the switch to a single annual plan. Kept only
@@ -30,7 +28,7 @@ const _legacyPlans = [
   SubPlan(id: '12m', label: '12 شهر', months: 12, price: 475),
 ];
 
-/// Price recorded for a subscription's plan id (0 for trials and gifts).
+/// List price of a plan id (0 for trials and gifts).
 double planPrice(String planId) {
   for (final p in [...subPlans, ..._legacyPlans]) {
     if (p.id == planId) return p.price;
@@ -74,6 +72,10 @@ class Subscription {
   final String? createdBy;
   final Timestamp? createdAt;
   final String notes;
+
+  /// Price actually paid, when recorded (online payments, codes created
+  /// after prices became editable). Otherwise the plan's list price.
+  final double? price;
   final Map<String, DeviceEntry> devices;
 
   const Subscription({
@@ -89,6 +91,7 @@ class Subscription {
     this.createdBy,
     this.createdAt,
     this.notes = '',
+    this.price,
     this.devices = const {},
   });
 
@@ -119,7 +122,11 @@ class Subscription {
       createdBy: d['createdBy'],
       createdAt: d['createdAt'],
       notes: d['notes'] ?? '',
+      price: (d['price'] as num?)?.toDouble(),
       devices: devicesMap,
     );
   }
 }
+
+/// Revenue of one subscription: what was recorded, else the plan's price.
+double subscriptionRevenue(Subscription s) => s.price ?? planPrice(s.plan);

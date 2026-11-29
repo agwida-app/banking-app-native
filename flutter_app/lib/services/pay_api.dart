@@ -4,9 +4,6 @@ import 'api_client.dart';
 
 export 'api_client.dart' show ApiException;
 
-/// Online payment of the annual subscription through Ezone Pay (local
-/// Libyan payment methods). Turn on once the gateway is set up on the server.
-const onlinePaymentEnabled = false;
 
 class PaymentStart {
   final String paymentId;

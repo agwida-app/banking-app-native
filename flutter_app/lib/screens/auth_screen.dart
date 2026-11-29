@@ -8,8 +8,10 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'legal_screen.dart';
 import 'phone_otp_screen.dart';
+import '../services/app_config.dart';
 
-const whatsappUrl = 'https://wa.me/218945888844';
+/// Support WhatsApp link (number set by the owner in the admin panel).
+String get whatsappUrl => appConfig.value.whatsappUrl;
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -334,7 +336,7 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
         ),
         PrimaryButton(label: 'إرسال', onPressed: _submitReset, loading: loading, colors: colors),
-        if (phoneOtpEnabled) ...[
+        if (appConfig.value.phoneVerification) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(

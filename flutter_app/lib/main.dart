@@ -7,6 +7,7 @@ import 'app_gate.dart';
 import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 import 'utils/export_utils.dart' show cleanupExportTemp;
+import 'services/app_config.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -14,6 +15,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   cleanupExportTemp();
+  startAppConfig();
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeController(),

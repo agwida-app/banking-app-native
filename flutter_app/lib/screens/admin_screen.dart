@@ -13,7 +13,9 @@ import 'admin/admin_common.dart';
 import 'admin/customers_tab.dart';
 import 'admin/notify_tab.dart';
 import 'admin/offers_tab.dart';
+import 'admin/settings_tab.dart';
 import 'admin/stats_tab.dart';
+import '../services/app_config.dart';
 
 String _fmtDate(Timestamp? ts) {
   if (ts == null) return '—';
@@ -66,6 +68,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 _segButton('subs', 'الاشتراكات', Icons.confirmation_number_outlined, colors),
                 _segButton('offers', 'العروض', Icons.local_offer_outlined, colors),
                 _segButton('notify', 'الإشعارات', Icons.notifications_active_outlined, colors),
+                _segButton('settings', 'الإعدادات', Icons.tune_rounded, colors),
               ],
             ),
           ),
@@ -82,6 +85,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   'customers' => const AdminCustomersTab(),
                   'offers' => const AdminOffersTab(),
                   'notify' => const AdminNotifyTab(),
+                  'settings' => const AdminSettingsTab(),
                   _ => const _SubsTab(),
                 },
               ),
@@ -273,7 +277,7 @@ class _SubsTabState extends State<_SubsTab> {
       builder: (_) => AlertDialog(
         title: const Text('تأكيد التجديد'),
         content: Text(
-            'العميل: ${sub.usedByEmail ?? 'غير مفعّل'}\n\nالباقة: ${plan.label}\nالسعر: ${plan.price} د.ل\nينتهي: ${_fmtDate(Timestamp.fromDate(newExp))}'),
+            'العميل: ${sub.usedByEmail ?? 'غير مفعّل'}\n\nالباقة: ${plan.label}\nالسعر: ${appConfig.value.priceText}\nينتهي: ${_fmtDate(Timestamp.fromDate(newExp))}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('تأكيد')),
@@ -327,7 +331,7 @@ class _SubsTabState extends State<_SubsTab> {
                             ],
                           ),
                         ),
-                        Text('${plan.price} د.ل', style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w900, fontSize: 16)),
+                        Text(appConfig.value.priceText, style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w900, fontSize: 16)),
                       ],
                     ),
                   ),
@@ -405,7 +409,7 @@ class _SubsTabState extends State<_SubsTab> {
                       child: Row(
                         children: [
                           Expanded(child: Text(p.label, style: TextStyle(color: plan == p.id ? colors.gold : colors.text))),
-                          Text('${p.price} د.ل', style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w700)),
+                          Text(appConfig.value.priceText, style: const TextStyle(color: Color(0xFF1E8E4E), fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -437,6 +441,7 @@ class _SubsTabState extends State<_SubsTab> {
                       'createdAt': FieldValue.serverTimestamp(),
                       'notes': notesCtrl.text,
                       'devices': {},
+                      if (!gift) 'price': appConfig.value.effectivePrice,
                     });
                     if (ctx.mounted) Navigator.pop(ctx);
                   },

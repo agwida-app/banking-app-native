@@ -11,7 +11,6 @@ import '../models/subscription.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
-import '../services/pay_api.dart' show onlinePaymentEnabled;
 import '../widgets/offers_banner.dart';
 import '../widgets/pay_now_card.dart';
 import 'admin_screen.dart';
@@ -20,6 +19,7 @@ import 'client_form_screen.dart';
 import 'expenses_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
+import '../services/app_config.dart';
 
 class HomeScreen extends StatefulWidget {
   final int? subDays;
@@ -327,9 +327,11 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           children: [
             OfflineBanner(isOffline: isOffline),
             if (widget.subDays != null && widget.subDays! <= 7 && widget.subDays! > 0 && widget.subDays! < 9999)
-              GestureDetector(
-                onTap: onlinePaymentEnabled
-                    ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaymentScreen(colors: colors)))
+              ValueListenableBuilder<AppConfig>(
+                valueListenable: appConfig,
+                builder: (context, cfg, _) => GestureDetector(
+                onTap: cfg.paymentsEnabled
+                    ? () => openCheckout(context, colors)
                     : null,
                 child: Container(
                   margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -347,14 +349,16 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                       Flexible(
                         child: Text(
                             widget.isTrial
-                                ? 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ $annualPriceText'
-                                : onlinePaymentEnabled
+                                ? (cfg.hasDiscount
+                                    ? 'تجربتك تنتهي خلال ${widget.subDays} أيام — ${cfg.discountLabel}: سنة كاملة بـ ${cfg.priceText} بدلاً من ${AppConfig.money(cfg.price)}'
+                                    : 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ ${cfg.priceText}')
+                                : cfg.paymentsEnabled
                                     ? 'اشتراكك ينتهي خلال ${widget.subDays} أيام — جدّد الآن'
                                     : 'اشتراكك ينتهي خلال ${widget.subDays} أيام — تواصل معنا للتجديد',
                             style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12),
                             textAlign: TextAlign.center),
                       ),
-                      if (onlinePaymentEnabled) ...[
+                      if (cfg.paymentsEnabled) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -365,6 +369,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                     ],
                   ),
                 ),
+              ),
               ),
             Expanded(
               child: widget.mode == 'stats'
