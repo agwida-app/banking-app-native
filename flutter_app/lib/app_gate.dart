@@ -11,7 +11,9 @@ import 'screens/activation_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/phone_otp_screen.dart';
 import 'screens/reset_password_confirm_screen.dart';
+import 'screens/verify_email_screen.dart';
 import 'services/push_service.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
@@ -37,6 +39,9 @@ class _AppGateState extends State<AppGate> {
   String? _registeredSubId;
   // Greet the user with the logo animation each time they enter the app.
   bool _welcomePending = false;
+  // New accounts confirm their email (and phone, when SMS codes are on).
+  bool _emailOk = true;
+  bool _phoneOk = true;
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
@@ -60,10 +65,14 @@ class _AppGateState extends State<AppGate> {
         isTrial = false;
         wasTrial = false;
         if (isNewEntry) _welcomePending = true;
+        _emailOk = u == null || _emailConfirmed(u);
+        _phoneOk = u == null || _phoneConfirmed(u);
       });
       _registeredSubId = null;
       if (u != null) {
-        touchProfile(u);
+        // A phone-code sign-in for "forgot password" is confirmed by its own
+        // screen, which records the profile once it is a real account.
+        if (!phoneResetInProgress) touchProfile(u);
         PushService.start();
         _watchSubscription(u);
       } else {
@@ -73,6 +82,9 @@ class _AppGateState extends State<AppGate> {
     registrationInProgress.addListener(_onRegistrationChanged);
     _initDeepLinks();
   }
+
+  bool _emailConfirmed(User u) => u.uid == adminUid || !needsVerification(u) || u.emailVerified;
+  bool _phoneConfirmed(User u) => u.uid == adminUid || !phoneOtpEnabled || !needsVerification(u) || u.phoneNumber != null;
 
   void _onRegistrationChanged() {
     if (mounted) setState(() {});
@@ -89,12 +101,37 @@ class _AppGateState extends State<AppGate> {
   void _handleLink(Uri uri) {
     // Only act on the password-reset links Firebase emails for this project.
     if (uri.scheme != 'https' || uri.host != 'agwida-39e21.firebaseapp.com') return;
-    if (uri.queryParameters['mode'] != 'resetPassword') return;
+    final mode = uri.queryParameters['mode'];
     final oobCode = uri.queryParameters['oobCode'];
     if (oobCode == null) return;
+    if (mode == 'verifyEmail') {
+      _applyEmailVerification(oobCode);
+      return;
+    }
+    if (mode != 'resetPassword') return;
     navigatorKey.currentState?.push(
       MaterialPageRoute(builder: (_) => ResetPasswordConfirmScreen(oobCode: oobCode)),
     );
+  }
+
+  /// The confirmation link from the email opened the app instead of the
+  /// browser: confirm it here.
+  Future<void> _applyEmailVerification(String oobCode) async {
+    try {
+      await FirebaseAuth.instance.applyActionCode(oobCode);
+      await FirebaseAuth.instance.currentUser?.reload();
+      final u = FirebaseAuth.instance.currentUser;
+      if (mounted && u != null && u.emailVerified) setState(() => _emailOk = true);
+      _toast('تم تأكيد بريدك الإلكتروني');
+    } catch (_) {
+      _toast('رابط التأكيد غير صالح أو منتهي، اطلب رابطاً جديداً');
+    }
+  }
+
+  void _toast(String msg) {
+    final ctx = navigatorKey.currentContext;
+    if (ctx == null) return;
+    ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -195,7 +232,28 @@ class _AppGateState extends State<AppGate> {
   }
 
   Widget _screen(AppColors colors) {
-    if (!ready || registrationInProgress.value || (user != null && subStatus == null)) {
+    if (!ready || registrationInProgress.value) {
+      return _SplashLoading(key: const ValueKey('splash'), colors: colors);
+    }
+    if (user != null && !_emailOk) {
+      return VerifyEmailScreen(
+        key: const ValueKey('verify_email'),
+        user: user!,
+        onVerified: () {
+          if (mounted) setState(() => _emailOk = true);
+        },
+      );
+    }
+    if (user != null && !_phoneOk) {
+      return PhoneOtpScreen(
+        key: const ValueKey('verify_phone'),
+        purpose: PhoneOtpPurpose.link,
+        onDone: () {
+          if (mounted) setState(() => _phoneOk = true);
+        },
+      );
+    }
+    if (user != null && subStatus == null) {
       return _SplashLoading(key: const ValueKey('splash'), colors: colors);
     }
 

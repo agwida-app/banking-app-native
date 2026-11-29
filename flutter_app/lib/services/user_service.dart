@@ -13,6 +13,37 @@ import '../models/subscription.dart';
 /// activation screen for a user who is about to receive a trial.
 final registrationInProgress = ValueNotifier<bool>(false);
 
+/// True while a phone-code sign-in for "forgot password" is being checked.
+/// AppGate must not create a profile for that sign-in until it is confirmed
+/// to belong to an existing account.
+bool phoneResetInProgress = false;
+
+/// SMS codes need the Firebase Blaze plan and the Phone sign-in provider.
+/// Flip to true once both are enabled in the Firebase console.
+const phoneOtpEnabled = false;
+
+/// Accounts created from this date must confirm their email (and, when
+/// [phoneOtpEnabled], their phone) before using the app. Older accounts are
+/// not interrupted.
+final verificationRequiredSince = DateTime.utc(2026, 11, 29);
+
+bool needsVerification(User user) {
+  final created = user.metadata.creationTime;
+  return created != null && created.isAfter(verificationRequiredSince);
+}
+
+/// Turns what people type (0912345678, 912345678, 00218..., +218...) into
+/// the international form Firebase expects. Libya is the default country.
+String? normalizePhone(String input) {
+  var d = input.replaceAll(RegExp(r'[\s\-()]'), '');
+  if (d.startsWith('00')) d = '+${d.substring(2)}';
+  if (!d.startsWith('+')) {
+    if (d.startsWith('0')) d = d.substring(1);
+    d = '+218$d';
+  }
+  return RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(d) ? d : null;
+}
+
 const maxTrialsPerDevice = 3;
 
 String platformName() => Platform.isIOS ? 'iPhone' : 'Android';

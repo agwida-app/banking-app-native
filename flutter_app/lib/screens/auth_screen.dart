@@ -7,6 +7,7 @@ import '../services/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'legal_screen.dart';
+import 'phone_otp_screen.dart';
 
 const whatsappUrl = 'https://wa.me/218945888844';
 
@@ -176,7 +177,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    Icon(Icons.credit_card, size: 50, color: colors.gold),
+                    const AppLogo(size: 96),
                     const SizedBox(height: 12),
                     Text('إدارة بطاقاتك', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: colors.text)),
                     const SizedBox(height: 4),
@@ -333,6 +334,22 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
         ),
         PrimaryButton(label: 'إرسال', onPressed: _submitReset, loading: loading, colors: colors),
+        if (phoneOtpEnabled) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.gold,
+              side: BorderSide(color: colors.border),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PhoneOtpScreen(purpose: PhoneOtpPurpose.reset)),
+            ),
+            icon: const Icon(Icons.sms_outlined, size: 18),
+            label: const Text('استعادة برمز على رقم الهاتف'),
+          ),
+        ],
         TextButton(
           onPressed: () => setState(() {
             resetMode = false;
