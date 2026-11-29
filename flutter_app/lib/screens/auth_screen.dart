@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/api_client.dart';
 import '../services/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -150,7 +151,18 @@ class _AuthScreenState extends State<AuthScreen> {
         return;
       }
       try {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(email: phoneAliasEmail(phone), password: passCtrl.text);
+        try {
+          // Accounts created with this phone sign in through their alias.
+          await FirebaseAuth.instance.signInWithEmailAndPassword(email: phoneAliasEmail(phone), password: passCtrl.text);
+        } on FirebaseAuthException catch (e) {
+          if (e.code != 'invalid-credential' && e.code != 'user-not-found' && e.code != 'wrong-password') rethrow;
+          // A phone linked to an email account (or a phone account that added
+          // an email): the server checks the password and returns a token.
+          final d = await apiPost('auth/phone-login', {'phone': phone, 'password': passCtrl.text});
+          await FirebaseAuth.instance.signInWithCustomToken(d['token'] as String);
+        }
+      } on ApiException catch (e) {
+        setState(() => err = e.message);
       } on FirebaseAuthException catch (e) {
         setState(() => err = e.code == 'invalid-credential' || e.code == 'user-not-found' || e.code == 'wrong-password'
             ? 'رقم الهاتف أو كلمة المرور غير صحيحة'

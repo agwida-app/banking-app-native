@@ -9,7 +9,8 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart' show whatsappUrl;
 import 'legal_screen.dart';
-import '../services/user_service.dart' show accountLabel;
+import '../services/user_service.dart' show isPhoneAccount, phoneAccountDomain;
+import 'phone_otp_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -254,11 +255,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _linkRow(AppColors colors,
+      {required IconData icon, required String label, required String? value, required String actionLabel, required VoidCallback onAction}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.inputBorder)),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: value == null ? colors.textMuted : colors.gold),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 11.5, color: colors.textSoft)),
+                const SizedBox(height: 2),
+                Text(value ?? 'غير مربوط',
+                    textDirection: value == null ? null : TextDirection.ltr,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: value == null ? colors.textMuted : colors.text)),
+              ],
+            ),
+          ),
+          if (value != null)
+            Icon(Icons.verified_rounded, size: 18, color: kGreen)
+          else
+            TextButton(onPressed: onAction, child: Text(actionLabel, style: TextStyle(color: colors.gold, fontSize: 12.5, fontWeight: FontWeight.w800))),
+        ],
+      ),
+    );
+  }
+
+  /// Phone account adds an email: Firebase sends a link to the new address
+  /// and switches the account's email once it is opened.
+  Future<void> _linkEmail(User user) async {
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    final colors = context.read<ThemeController>().colors;
+    String err = '';
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('ربط بريد إلكتروني'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ThemedField(label: 'البريد الإلكتروني', controller: emailCtrl, colors: colors, hint: 'example@mail.com', keyboardType: TextInputType.emailAddress),
+              ThemedField(label: 'كلمة المرور الحالية', controller: passCtrl, colors: colors, hint: '••••••••', obscure: true),
+              if (err.isNotEmpty) MessageBanner(text: err),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email) || email.endsWith('@$phoneAccountDomain')) {
+                        setD(() => err = 'البريد غير صالح');
+                        return;
+                      }
+                      setD(() {
+                        busy = true;
+                        err = '';
+                      });
+                      try {
+                        await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: passCtrl.text));
+                        await user.verifyBeforeUpdateEmail(email);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          showDialog<void>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              title: const Text('تحقق من بريدك'),
+                              content: Text('أرسلنا رابط تأكيد إلى $email.\nافتحه لإتمام الربط، وبعدها سجّل الدخول من جديد ببريدك أو برقم هاتفك.'),
+                              actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('حسناً'))],
+                            ),
+                          );
+                        }
+                      } on FirebaseAuthException catch (e) {
+                        setD(() {
+                          busy = false;
+                          err = switch (e.code) {
+                            'invalid-credential' || 'wrong-password' => 'كلمة المرور غير صحيحة',
+                            'email-already-in-use' => 'هذا البريد مستخدم في حساب آخر',
+                            'invalid-email' => 'البريد غير صالح',
+                            'too-many-requests' => 'محاولات كثيرة، حاول لاحقاً',
+                            'network-request-failed' => 'تحقق من اتصالك بالإنترنت',
+                            _ => 'تعذّر الربط، حاول لاحقاً',
+                          };
+                        });
+                      }
+                    },
+              child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('إرسال رابط التأكيد'),
+            ),
+          ],
+        ),
+      ),
+    );
+    emailCtrl.dispose();
+    passCtrl.dispose();
+  }
+
+  /// Email account adds a phone: confirmed by SMS code.
+  Future<void> _linkPhone() async {
+    final linked = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const PhoneOtpScreen(purpose: PhoneOtpPurpose.link)),
+    );
+    await FirebaseAuth.instance.currentUser?.reload();
+    if (!mounted) return;
+    setState(() {});
+    if (linked == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم ربط رقم الهاتف، يمكنك الدخول به الآن')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.watch<ThemeController>().colors;
     final user = FirebaseAuth.instance.currentUser;
-    final identityLabel = user == null ? '' : accountLabel(user);
 
     return Container(
       color: colors.bg,
@@ -280,15 +397,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             expanded: profileOpen,
             onToggle: () => setState(() => profileOpen = !profileOpen),
             children: [
-              Text('البريد الإلكتروني', style: TextStyle(fontSize: 12, color: colors.textSoft)),
-              const SizedBox(height: 5),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: colors.inputBorder)),
-                child: Text(identityLabel, style: TextStyle(color: colors.textMuted, fontSize: 14)),
-              ),
-              const SizedBox(height: 14),
+              if (user != null) ...[
+                _linkRow(
+                  colors,
+                  icon: Icons.alternate_email_rounded,
+                  label: 'البريد الإلكتروني',
+                  value: isPhoneAccount(user) ? null : user.email,
+                  actionLabel: 'ربط بريد إلكتروني',
+                  onAction: () => _linkEmail(user),
+                ),
+                const SizedBox(height: 10),
+                _linkRow(
+                  colors,
+                  icon: Icons.phone_iphone_rounded,
+                  label: 'رقم الهاتف',
+                  value: user.phoneNumber,
+                  actionLabel: 'ربط رقم هاتف',
+                  onAction: _linkPhone,
+                ),
+                const SizedBox(height: 6),
+                Text('يمكنك الدخول واستعادة حسابك بأي منهما بعد ربطه.', style: TextStyle(fontSize: 11.5, color: colors.textMuted)),
+                const SizedBox(height: 14),
+              ],
               ThemedField(label: 'الاسم', controller: nameCtrl, colors: colors, hint: 'اسمك الكامل'),
               if (nameMsg != null) MessageBanner(text: nameMsg!, isError: nameMsgIsError),
               PrimaryButton(label: 'حفظ الاسم', colors: colors, loading: savingName, onPressed: _saveName),

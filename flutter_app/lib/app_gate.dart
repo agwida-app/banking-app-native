@@ -101,8 +101,8 @@ class _AppGateState extends State<AppGate> {
     final mode = uri.queryParameters['mode'];
     final oobCode = uri.queryParameters['oobCode'];
     if (oobCode == null) return;
-    if (mode == 'verifyEmail') {
-      _applyEmailVerification(oobCode);
+    if (mode == 'verifyEmail' || mode == 'verifyAndChangeEmail') {
+      _applyEmailVerification(oobCode, changed: mode == 'verifyAndChangeEmail');
       return;
     }
     if (mode != 'resetPassword') return;
@@ -113,9 +113,16 @@ class _AppGateState extends State<AppGate> {
 
   /// The confirmation link from the email opened the app instead of the
   /// browser: confirm it here.
-  Future<void> _applyEmailVerification(String oobCode) async {
+  Future<void> _applyEmailVerification(String oobCode, {bool changed = false}) async {
     try {
       await FirebaseAuth.instance.applyActionCode(oobCode);
+      if (changed) {
+        // The account's email was switched (email linked from settings);
+        // Firebase ends the current session.
+        await FirebaseAuth.instance.signOut();
+        _toast('تم ربط بريدك الإلكتروني، سجّل الدخول من جديد ببريدك أو برقم هاتفك');
+        return;
+      }
       await FirebaseAuth.instance.currentUser?.reload();
       final u = FirebaseAuth.instance.currentUser;
       if (mounted && u != null && u.emailVerified) setState(() => _emailOk = true);
