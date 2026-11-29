@@ -30,12 +30,16 @@ class _AuthScreenState extends State<AuthScreen> {
   String ok = '';
   bool loading = false;
   bool agreed = false;
+  // Sign in / sign up with a phone number instead of an email.
+  bool byPhone = false;
+  final phoneCtrl = TextEditingController();
 
   @override
   void dispose() {
     nameCtrl.dispose();
     emailCtrl.dispose();
     passCtrl.dispose();
+    phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -56,6 +60,11 @@ class _AuthScreenState extends State<AuthScreen> {
       ok = '';
       loading = true;
     });
+    if (byPhone) {
+      await _submitPhone();
+      if (mounted) setState(() => loading = false);
+      return;
+    }
 
     if (tab == 'register') {
       if (nameCtrl.text.trim().isEmpty || emailCtrl.text.trim().isEmpty || passCtrl.text.trim().isEmpty) {
@@ -125,6 +134,50 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => err = _errorMessages[e.code] ?? 'حدث خطأ');
     }
     if (mounted) setState(() => loading = false);
+  }
+
+  /// Phone + password. Sign-up first confirms the number with an SMS code
+  /// (the account is created only after that).
+  Future<void> _submitPhone() async {
+    final phone = normalizePhone(phoneCtrl.text);
+    if (phone == null) {
+      setState(() => err = 'أدخل رقم هاتف صحيح، مثل 0912345678');
+      return;
+    }
+    if (tab == 'login') {
+      if (passCtrl.text.isEmpty) {
+        setState(() => err = 'أدخل كلمة المرور');
+        return;
+      }
+      try {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(email: phoneAliasEmail(phone), password: passCtrl.text);
+      } on FirebaseAuthException catch (e) {
+        setState(() => err = e.code == 'invalid-credential' || e.code == 'user-not-found' || e.code == 'wrong-password'
+            ? 'رقم الهاتف أو كلمة المرور غير صحيحة'
+            : (_errorMessages[e.code] ?? 'حدث خطأ'));
+      }
+      return;
+    }
+    if (nameCtrl.text.trim().isEmpty) {
+      setState(() => err = 'أدخل اسمك الكامل');
+      return;
+    }
+    if (passCtrl.text.length < 8) {
+      setState(() => err = 'كلمة المرور 8 أحرف على الأقل');
+      return;
+    }
+    if (!agreed) {
+      setState(() => err = 'يجب الموافقة على سياسة الخصوصية وشروط الاستخدام');
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PhoneOtpScreen(
+        purpose: PhoneOtpPurpose.register,
+        phone: phone,
+        name: nameCtrl.text.trim(),
+        password: passCtrl.text,
+      ),
+    ));
   }
 
   Future<void> _submitReset() async {
@@ -258,14 +311,25 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: 16),
         if (err.isNotEmpty) MessageBanner(text: err),
         if (ok.isNotEmpty) MessageBanner(text: ok, isError: false),
+        _methodSwitch(colors),
+        const SizedBox(height: 12),
         if (tab == 'register') ThemedField(label: 'الاسم الكامل', controller: nameCtrl, colors: colors, hint: 'اسمك الكامل'),
-        ThemedField(
-          label: 'البريد الإلكتروني',
-          controller: emailCtrl,
-          colors: colors,
-          hint: 'example@mail.com',
-          keyboardType: TextInputType.emailAddress,
-        ),
+        if (byPhone)
+          ThemedField(
+            label: 'رقم الهاتف',
+            controller: phoneCtrl,
+            colors: colors,
+            hint: '0912345678',
+            keyboardType: TextInputType.phone,
+          )
+        else
+          ThemedField(
+            label: 'البريد الإلكتروني',
+            controller: emailCtrl,
+            colors: colors,
+            hint: 'example@mail.com',
+            keyboardType: TextInputType.emailAddress,
+          ),
         ThemedField(label: 'كلمة المرور', controller: passCtrl, colors: colors, hint: '••••••••', obscure: true),
         if (tab == 'register') ...[
           Padding(
@@ -373,6 +437,52 @@ class _AuthScreenState extends State<AuthScreen> {
           }),
           child: Text('← العودة', style: TextStyle(color: colors.gold, fontSize: 12)),
         ),
+      ],
+    );
+  }
+
+  /// "بالبريد | برقم الهاتف" — which identifier to use.
+  Widget _methodSwitch(AppColors colors) {
+    Widget chip(bool phone, IconData icon, String label) {
+      final sel = byPhone == phone;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() {
+            byPhone = phone;
+            err = '';
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: sel ? colors.goldSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: sel ? colors.gold : colors.border),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: sel ? colors.gold : colors.textMuted),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: sel ? FontWeight.w800 : FontWeight.w500, color: sel ? colors.gold : colors.textMuted)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        chip(false, Icons.alternate_email_rounded, 'بالبريد'),
+        const SizedBox(width: 8),
+        chip(true, Icons.phone_iphone_rounded, 'برقم الهاتف'),
       ],
     );
   }

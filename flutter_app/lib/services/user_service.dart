@@ -15,14 +15,19 @@ import 'app_config.dart';
 final registrationInProgress = ValueNotifier<bool>(false);
 
 
-/// Accounts created from this date must confirm their email before using
-/// the app (older accounts are not interrupted). Every account confirms a
-/// phone number once (see AppGate).
-final verificationRequiredSince = DateTime.utc(2026, 11, 29);
+/// Accounts created with a phone number sign in with phone + password.
+/// Firebase password sign-in needs an email, so they get a fixed alias that is
+/// never written to. The server builds the same alias.
+const phoneAccountDomain = 'phone.bitaqatak.app';
 
-bool needsVerification(User user) {
-  final created = user.metadata.creationTime;
-  return created != null && created.isAfter(verificationRequiredSince);
+String phoneAliasEmail(String e164) => '${e164.replaceAll('+', '')}@$phoneAccountDomain';
+
+bool isPhoneAccount(User user) => (user.email ?? '').endsWith('@$phoneAccountDomain');
+
+/// What to show for an account: the phone for phone accounts, else the email.
+String accountLabel(User user) {
+  if (isPhoneAccount(user)) return user.phoneNumber ?? '+${user.email!.split('@').first}';
+  return user.email ?? user.uid;
 }
 
 /// Turns what people type (0912345678, 912345678, 00218..., +218...) into
@@ -67,7 +72,7 @@ void touchProfile(User user, {String? name}) {
       ref.set({
         'uid': user.uid,
         'name': name ?? user.displayName ?? '',
-        'email': user.email ?? '',
+        'email': accountLabel(user),
         'createdAt': FieldValue.serverTimestamp(),
         'lastSeenAt': FieldValue.serverTimestamp(),
         'platform': platformName(),
@@ -99,7 +104,7 @@ Future<void> startFreeTrial(User user, String name) async {
     'expiresAt': Timestamp.fromDate(expires),
     'usedBy': user.uid,
     'usedAt': FieldValue.serverTimestamp(),
-    'usedByEmail': user.email ?? '',
+    'usedByEmail': accountLabel(user),
     'createdBy': 'system_trial',
     'createdAt': FieldValue.serverTimestamp(),
     'notes': name,

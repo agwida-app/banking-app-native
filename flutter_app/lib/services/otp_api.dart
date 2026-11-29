@@ -16,6 +16,13 @@ class OtpApi {
     await apiPost('otp/verify', {'phone': phone, 'purpose': 'link', 'code': code}, withAuth: true);
   }
 
+  /// New account with a phone number: confirms the code and creates the
+  /// account; returns the alias email to sign in with.
+  static Future<String> verifyRegister(String phone, String code, String name, String password) async {
+    final data = await apiPost('otp/verify', {'phone': phone, 'purpose': 'register', 'code': code, 'name': name, 'password': password});
+    return data['email'] as String;
+  }
+
   /// Confirms the code and sets [newPassword]; returns the account's email.
   static Future<String?> verifyReset(String phone, String code, String newPassword) async {
     final data = await apiPost('otp/verify', {'phone': phone, 'purpose': 'reset', 'code': code, 'newPassword': newPassword});

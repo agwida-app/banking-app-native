@@ -11,7 +11,6 @@ import 'screens/activation_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/phone_otp_screen.dart';
 import 'screens/reset_password_confirm_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'services/push_service.dart';
@@ -42,7 +41,6 @@ class _AppGateState extends State<AppGate> {
   bool _welcomePending = false;
   // New accounts confirm their email (and phone, when SMS codes are on).
   bool _emailOk = true;
-  bool _phoneOk = true;
 
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSub;
@@ -67,7 +65,6 @@ class _AppGateState extends State<AppGate> {
         wasTrial = false;
         if (isNewEntry) _welcomePending = true;
         _emailOk = u == null || _emailConfirmed(u);
-        _phoneOk = u == null || _phoneConfirmed(u);
       });
       _registeredSubId = null;
       if (u != null) {
@@ -82,9 +79,9 @@ class _AppGateState extends State<AppGate> {
     _initDeepLinks();
   }
 
-  bool _emailConfirmed(User u) => u.uid == adminUid || !needsVerification(u) || u.emailVerified;
-  // Every account (new or old) confirms a phone number once.
-  bool _phoneConfirmed(User u) => u.uid == adminUid || u.phoneNumber != null;
+  // Email accounts confirm their email (link); phone accounts were confirmed
+  // by SMS code before the account was created.
+  bool _emailConfirmed(User u) => u.uid == adminUid || isPhoneAccount(u) || u.emailVerified;
 
   void _onRegistrationChanged() {
     if (mounted) setState(() {});
@@ -204,7 +201,7 @@ class _AppGateState extends State<AppGate> {
           subDoc.reference.update({
             'devices.$deviceId': {
               'uid': u.uid,
-              'email': u.email ?? '',
+              'email': accountLabel(u),
               'lastSeen': DateTime.now().toIso8601String(),
               'type': platformName(),
             },
@@ -241,15 +238,6 @@ class _AppGateState extends State<AppGate> {
         user: user!,
         onVerified: () {
           if (mounted) setState(() => _emailOk = true);
-        },
-      );
-    }
-    if (user != null && !_phoneOk) {
-      return PhoneOtpScreen(
-        key: const ValueKey('verify_phone'),
-        purpose: PhoneOtpPurpose.link,
-        onDone: () {
-          if (mounted) setState(() => _phoneOk = true);
         },
       );
     }

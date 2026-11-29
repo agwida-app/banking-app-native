@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart' show whatsappUrl;
 import 'legal_screen.dart';
+import '../services/user_service.dart' show accountLabel;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -257,7 +258,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final colors = context.watch<ThemeController>().colors;
     final user = FirebaseAuth.instance.currentUser;
-    final identityLabel = user?.email ?? '';
+    final identityLabel = user == null ? '' : accountLabel(user);
 
     return Container(
       color: colors.bg,

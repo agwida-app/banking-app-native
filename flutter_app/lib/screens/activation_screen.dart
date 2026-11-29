@@ -8,11 +8,12 @@ import '../widgets/pay_now_card.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/offers_banner.dart';
+import '../services/user_service.dart' show accountLabel;
 import 'auth_screen.dart' show whatsappUrl;
 
 extension UserIdentity on User {
   /// A human-readable identity for a user — never null, unlike [User.email].
-  String get identity => email ?? uid;
+  String get identity => accountLabel(this);
 }
 
 class ActivationScreen extends StatefulWidget {

@@ -17,6 +17,10 @@ enum PhoneOtpPurpose {
   /// Forgot password: sign in with a code sent to the account's phone, then
   /// choose a new password.
   reset,
+
+  /// Sign-up with a phone number: the code confirms the number, then the
+  /// account is created (name and password come from the sign-up form).
+  register,
 }
 
 /// Sends a 6-digit SMS code (through our server and the Libyan SMS
@@ -27,7 +31,12 @@ class PhoneOtpScreen extends StatefulWidget {
   /// Called after success. For [PhoneOtpPurpose.link] when used inside the
   /// gate; when pushed as a page it pops with `true` instead.
   final VoidCallback? onDone;
-  const PhoneOtpScreen({super.key, required this.purpose, this.onDone});
+
+  /// For [PhoneOtpPurpose.register]: details from the sign-up form.
+  final String? phone;
+  final String? name;
+  final String? password;
+  const PhoneOtpScreen({super.key, required this.purpose, this.onDone, this.phone, this.name, this.password});
 
   @override
   State<PhoneOtpScreen> createState() => _PhoneOtpScreenState();
@@ -50,7 +59,18 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
   String err = '';
 
   bool get _isReset => widget.purpose == PhoneOtpPurpose.reset;
-  String get _purpose => _isReset ? 'reset' : 'link';
+  bool get _isRegister => widget.purpose == PhoneOtpPurpose.register;
+  String get _purpose => _isReset ? 'reset' : (_isRegister ? 'register' : 'link');
+
+  @override
+  void initState() {
+    super.initState();
+    // Sign-up already has the number: send the code straight away.
+    if (_isRegister && widget.phone != null) {
+      phoneCtrl.text = widget.phone!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sendCode());
+    }
+  }
 
   @override
   void dispose() {
@@ -122,6 +142,10 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
       err = '';
       loading = true;
     });
+    if (_isRegister) {
+      await _register(code);
+      return;
+    }
     try {
       await OtpApi.verifyLink(_phone!, code);
       await FirebaseAuth.instance.currentUser?.reload();
@@ -134,6 +158,39 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
         });
       }
     }
+  }
+
+  /// Creates the phone account, signs in and starts the free trial.
+  Future<void> _register(String code) async {
+    final name = widget.name ?? '';
+    String email;
+    try {
+      email = await OtpApi.verifyRegister(_phone!, code, name, widget.password ?? '');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          err = _msg(e);
+          loading = false;
+        });
+      }
+      return;
+    }
+    registrationInProgress.value = true;
+    try {
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: widget.password ?? '');
+      final u = cred.user;
+      if (u != null) {
+        touchProfile(u, name: name);
+        try {
+          await startFreeTrial(u, name).timeout(const Duration(seconds: 10));
+        } catch (_) {}
+      }
+    } catch (_) {
+      // The account exists; signing in can be done from the sign-in screen.
+    } finally {
+      registrationInProgress.value = false;
+    }
+    _finish();
   }
 
   Future<void> _savePassword() async {
@@ -268,11 +325,14 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
           TextButton(
             onPressed: loading
                 ? null
-                : () => setState(() {
-                      step = 'phone';
-                      err = '';
-                      codeCtrl.clear();
-                    }),
+                : _isRegister
+                    // The number came from the sign-up form: go back to it.
+                    ? () => Navigator.of(context).pop(false)
+                    : () => setState(() {
+                          step = 'phone';
+                          err = '';
+                          codeCtrl.clear();
+                        }),
             child: Text('تغيير الرقم', style: TextStyle(color: colors.textMuted, fontSize: 12)),
           ),
         ]);
