@@ -13,8 +13,7 @@ class _Row {
   final String label;
   final String value;
   final bool canCopy;
-  final bool sensitive;
-  const _Row(this.label, this.value, {this.canCopy = false, this.sensitive = false});
+  const _Row(this.label, this.value, {this.canCopy = false});
 }
 
 Timer? _clipboardTimer;
@@ -29,7 +28,6 @@ class ClientDetailScreen extends StatefulWidget {
 
 class _ClientDetailScreenState extends State<ClientDetailScreen> {
   Client get client => widget.client;
-  bool _revealSensitive = false;
 
   String _fmt(Timestamp? ts) {
     if (ts == null) return '—';
@@ -97,7 +95,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       _Row('نوع الحجز', client.paymentType.isEmpty ? '—' : client.paymentType),
       _Row('حالة البطاقة', client.cardBooked ? 'تم الحجز' : 'لم يتم'),
       _Row('تاريخ الحجز', client.bookingDate.isEmpty ? '—' : client.bookingDate),
-      _Row('الرقم السري', client.pinCode.isEmpty ? '—' : client.pinCode, canCopy: true, sensitive: true),
+      _Row('الرقم السري', client.pinCode.isEmpty ? '—' : client.pinCode, canCopy: true),
       _Row('حالة البيع', client.isSold ? 'تم البيع' : 'لم يُباع'),
       _Row('بيعت إلى', client.soldTo.isEmpty ? '—' : client.soldTo),
       _Row('ملاحظات', client.notes.isEmpty ? '—' : client.notes),
@@ -154,18 +152,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
                         children: [
                           SizedBox(width: 110, child: Text(r.label, style: TextStyle(fontSize: 12, color: colors.textMuted))),
                           Expanded(
-                            child: Text(
-                              r.sensitive && !_revealSensitive && r.value != '—' ? '••••' : r.value,
-                              textAlign: TextAlign.right,
-                              style: TextStyle(fontSize: 13, color: colors.text),
-                            ),
+                            child: Text(r.value, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: colors.text)),
                           ),
-                          if (r.sensitive && r.value != '—')
-                            IconButton(
-                              tooltip: _revealSensitive ? 'إخفاء' : 'إظهار',
-                              icon: Icon(_revealSensitive ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
-                              onPressed: () => setState(() => _revealSensitive = !_revealSensitive),
-                            ),
                           if (r.canCopy && r.value != '—')
                             IconButton(
                               tooltip: 'نسخ',
