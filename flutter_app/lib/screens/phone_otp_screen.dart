@@ -65,8 +65,8 @@ class _PhoneOtpScreenState extends State<PhoneOtpScreen> {
   @override
   void initState() {
     super.initState();
-    // Sign-up already has the number: send the code straight away.
-    if (_isRegister && widget.phone != null) {
+    // Number already known (sign-up, or reset from settings): send right away.
+    if ((_isRegister || _isReset) && widget.phone != null) {
       phoneCtrl.text = widget.phone!;
       WidgetsBinding.instance.addPostFrameCallback((_) => _sendCode());
     }

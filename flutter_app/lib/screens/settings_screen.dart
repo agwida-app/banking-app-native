@@ -11,6 +11,8 @@ import 'auth_screen.dart' show whatsappUrl;
 import 'legal_screen.dart';
 import '../services/user_service.dart' show isPhoneAccount, phoneAccountDomain;
 import 'phone_otp_screen.dart';
+import 'email_reset_screen.dart';
+import '../services/otp_api.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -128,6 +130,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
     }
     if (mounted) setState(() => savingPassword = false);
+  }
+
+  /// Forgot the current password while signed in: a code to the account's
+  /// email (or phone), then a new password — no current password needed.
+  Future<void> _forgotPassword() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final email = isPhoneAccount(user) ? null : user.email;
+    void show(String m, {bool error = true}) {
+      if (!mounted) return;
+      setState(() {
+        pwMsg = m;
+        pwMsgIsError = error;
+        savingPassword = false;
+      });
+    }
+
+    setState(() {
+      pwMsg = null;
+      savingPassword = true;
+    });
+    if (email != null && email.isNotEmpty) {
+      try {
+        await OtpApi.emailSend('reset', email: email);
+        if (!mounted) return;
+        setState(() => savingPassword = false);
+        final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EmailResetScreen(email: email)));
+        if (done == true) {
+          currentPwCtrl.clear();
+          newPwCtrl.clear();
+          confirmPwCtrl.clear();
+          show('تم تعيين كلمة المرور الجديدة', error: false);
+        }
+      } on ApiException catch (e) {
+        if (e.reason != 'mail-off') return show(e.message);
+        try {
+          await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+          show('أرسلنا رابط إعادة التعيين إلى بريدك', error: false);
+        } catch (_) {
+          show('تعذّر الإرسال، حاول لاحقاً');
+        }
+      } catch (_) {
+        show('تحقق من اتصالك بالإنترنت');
+      }
+      return;
+    }
+    final phone = user.phoneNumber;
+    setState(() => savingPassword = false);
+    if (phone == null || phone.isEmpty) return show('لا يوجد بريد أو رقم مرتبط بحسابك، تواصل مع الدعم');
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PhoneOtpScreen(purpose: PhoneOtpPurpose.reset, phone: phone)),
+    );
   }
 
   Future<void> _deleteAllOwned(FirebaseFirestore db, String collection, String uid) async {
@@ -436,6 +490,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ThemedField(label: 'تأكيد كلمة المرور الجديدة', controller: confirmPwCtrl, colors: colors, obscure: true),
               if (pwMsg != null) MessageBanner(text: pwMsg!, isError: pwMsgIsError),
               PrimaryButton(label: 'تغيير كلمة المرور', colors: colors, loading: savingPassword, onPressed: _changePassword),
+              Center(
+                child: TextButton(
+                  onPressed: savingPassword ? null : _forgotPassword,
+                  child: Text('نسيت كلمة المرور الحالية؟', style: TextStyle(color: colors.gold, fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+              ),
             ],
           ),
           _sectionCard(
