@@ -11,7 +11,10 @@ String get apiBase => kIsWeb ? '${Uri.base.origin}/api' : 'https://bitaqatak.ly/
 
 class ApiException implements Exception {
   final String message;
-  const ApiException(this.message);
+
+  /// Machine-readable reason from the server, when given (e.g. 'mail-off').
+  final String? reason;
+  const ApiException(this.message, {this.reason});
   @override
   String toString() => message;
 }
@@ -36,7 +39,7 @@ Future<Map<String, dynamic>> apiPost(String path, Map<String, dynamic> body, {bo
       data = {};
     }
     if (res.statusCode != 200) {
-      throw ApiException((data['error'] as String?) ?? 'حدث خطأ، حاول لاحقاً');
+      throw ApiException((data['error'] as String?) ?? 'حدث خطأ، حاول لاحقاً', reason: data['reason'] as String?);
     }
     return data;
   } on ApiException {

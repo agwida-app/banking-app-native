@@ -28,4 +28,20 @@ class OtpApi {
     final data = await apiPost('otp/verify', {'phone': phone, 'purpose': 'reset', 'code': code, 'newPassword': newPassword});
     return data['email'] as String?;
   }
+
+  /// Email code: 'verify' (the signed-in user's own email) or 'reset'
+  /// (forgotten password, [email] required).
+  static Future<void> emailSend(String purpose, {String? email}) async {
+    await apiPost('otp/email-send', {'purpose': purpose, if (email != null) 'email': email}, withAuth: purpose == 'verify');
+  }
+
+  static Future<void> emailVerify(String code) async {
+    await apiPost('otp/email-verify', {'purpose': 'verify', 'code': code}, withAuth: true);
+  }
+
+  /// Confirms the emailed code and sets [newPassword]; returns the email.
+  static Future<String?> emailReset(String email, String code, String newPassword) async {
+    final d = await apiPost('otp/email-verify', {'purpose': 'reset', 'email': email, 'code': code, 'newPassword': newPassword});
+    return d['email'] as String?;
+  }
 }

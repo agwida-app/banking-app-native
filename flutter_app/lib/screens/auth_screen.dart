@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_client.dart';
+import '../services/otp_api.dart';
 import '../services/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'legal_screen.dart';
+import 'email_reset_screen.dart';
 import 'phone_otp_screen.dart';
 import '../services/app_config.dart';
 
@@ -204,6 +206,27 @@ class _AuthScreenState extends State<AuthScreen> {
         loading = false;
       });
       return;
+    }
+    // Normally: a 6-digit code by email, typed in the app. If the mail
+    // service isn't set up yet, fall back to Firebase's reset link below.
+    final email = emailCtrl.text.trim();
+    try {
+      await OtpApi.emailSend('reset', email: email);
+      if (!mounted) return;
+      setState(() => loading = false);
+      final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EmailResetScreen(email: email)));
+      if (done == true && mounted) setState(() => resetMode = false);
+      return;
+    } on ApiException catch (e) {
+      if (e.reason != 'mail-off') {
+        if (mounted) {
+          setState(() {
+            err = e.message;
+            loading = false;
+          });
+        }
+        return;
+      }
     }
     try {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: emailCtrl.text.trim());
@@ -440,7 +463,7 @@ class _AuthScreenState extends State<AuthScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: loading ? null : _submitReset,
-          child: const Text('إرسال رابط إلى البريد'),
+          child: const Text('إرسال رمز إلى البريد'),
         ),
         TextButton(
           onPressed: () => setState(() {
