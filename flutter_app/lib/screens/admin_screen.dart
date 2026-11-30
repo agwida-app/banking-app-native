@@ -264,7 +264,7 @@ class _SubsTabState extends State<_SubsTab> {
 
   void _copyWelcome(Subscription sub) {
     final msg = 'مرحباً\n\nتم تفعيل اشتراكك في تطبيق إدارة بطاقاتك\n\n'
-        'رابط التطبيق:\nhttps://banking-app-pink-six.vercel.app\n\n'
+        'رابط التطبيق:\nhttps://bitaqatak.ly\n\n'
         'كود التفعيل:\n${sub.code}\n\n'
         'لتثبيت التطبيق:\nافتح الرابط ← زر المشاركة ← "إضافة إلى الشاشة الرئيسية"';
     _copy(msg, 'رسالة الترحيب');

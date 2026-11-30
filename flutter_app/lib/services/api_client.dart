@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// Our server on Vercel (holds the SMS and payment provider keys).
-const apiBase = 'https://banking-app-pink-six.vercel.app/api';
+const apiBase = 'https://bitaqatak.ly/api';
 
 class ApiException implements Exception {
   final String message;
