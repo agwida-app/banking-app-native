@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -44,7 +43,7 @@ String? normalizePhone(String input) {
 
 const maxTrialsPerDevice = 3;
 
-String platformName() => Platform.isIOS ? 'iPhone' : 'Android';
+String platformName() => kIsWeb ? 'Web' : (defaultTargetPlatform == TargetPlatform.iOS ? 'iPhone' : 'Android');
 
 String _generateDeviceId() {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';

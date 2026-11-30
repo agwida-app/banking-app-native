@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -23,6 +24,8 @@ void main() async {
     ),
   );
 }
+
+const _webMaxWidth = 520.0;
 
 class BankingApp extends StatelessWidget {
   const BankingApp({super.key});
@@ -75,13 +78,38 @@ class BankingApp extends StatelessWidget {
         // Large system font sizes keep working but can't break fixed-height
         // layouts such as the bottom bar.
         final clamped = MediaQuery.of(context).textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.35);
-        return MediaQuery(
+        Widget app = MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: clamped),
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: child!,
           ),
         );
+        // Web on a wide screen: keep the phone layout, centred, instead of
+        // stretching lists and forms across the whole window.
+        if (kIsWeb && MediaQuery.sizeOf(context).width > _webMaxWidth) {
+          final inner = app;
+          app = ColoredBox(
+            color: const Color(0xFFE9EEF5),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _webMaxWidth),
+                child: LayoutBuilder(
+                  builder: (context, box) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(size: Size(box.maxWidth, box.maxHeight)),
+                    child: ClipRect(
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 30)]),
+                        child: inner,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        return app;
       },
       home: const AppGate(),
     );

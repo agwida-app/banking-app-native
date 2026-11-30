@@ -8,12 +8,7 @@ import 'package:flutter/foundation.dart'
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
-    if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'run `flutterfire configure` to add web support.',
-      );
-    }
+    if (kIsWeb) return web;
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
@@ -28,6 +23,16 @@ class DefaultFirebaseOptions {
         );
     }
   }
+
+  // Same Firebase web app as the old web version (app.bitaqatak.ly).
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyCejK9lGAsHuvg-j3uLqStqAR3QBRe2t5k',
+    appId: '1:464547131895:web:56fd49ab2718d908003ef2',
+    messagingSenderId: '464547131895',
+    projectId: 'agwida-39e21',
+    authDomain: 'agwida-39e21.firebaseapp.com',
+    storageBucket: 'agwida-39e21.firebasestorage.app',
+  );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCYwCdxIRV5qvSjiJab9xRLeNdRY8AT-Tw',

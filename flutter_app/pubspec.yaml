@@ -47,6 +47,7 @@ dependencies:
   app_links: ^6.3.2
   pdf: ^3.11.1
   firebase_messaging: ^16.7.1
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:

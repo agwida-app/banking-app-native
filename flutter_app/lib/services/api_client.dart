@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 
-/// Our server on Vercel (holds the SMS and payment provider keys).
-const apiBase = 'https://bitaqatak.ly/api';
+/// Our server (holds the SMS and payment provider keys). The web version is
+/// served from the same site, so it calls it on its own origin.
+String get apiBase => kIsWeb ? '${Uri.base.origin}/api' : 'https://bitaqatak.ly/api';
 
 class ApiException implements Exception {
   final String message;
@@ -18,20 +20,18 @@ class ApiException implements Exception {
 /// user's Firebase ID token proves who is calling. Errors come back as
 /// [ApiException] with a message ready to show.
 Future<Map<String, dynamic>> apiPost(String path, Map<String, dynamic> body, {bool withAuth = false}) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
-    final req = await client.postUrl(Uri.parse('$apiBase/$path'));
-    req.headers.contentType = ContentType.json;
+    final headers = <String, String>{'Content-Type': 'application/json'};
     if (withAuth) {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      if (token != null) headers['Authorization'] = 'Bearer $token';
     }
-    req.add(utf8.encode(jsonEncode(body)));
-    final res = await req.close().timeout(const Duration(seconds: 25));
-    final text = await res.transform(utf8.decoder).join();
+    final res = await http
+        .post(Uri.parse('$apiBase/$path'), headers: headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 25));
     Map<String, dynamic> data;
     try {
-      data = Map<String, dynamic>.from(jsonDecode(text) as Map);
+      data = Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes)) as Map);
     } catch (_) {
       data = {};
     }
@@ -41,13 +41,11 @@ Future<Map<String, dynamic>> apiPost(String path, Map<String, dynamic> body, {bo
     return data;
   } on ApiException {
     rethrow;
-  } on SocketException {
-    throw const ApiException('تحقق من اتصالك بالإنترنت');
   } on TimeoutException {
     throw const ApiException('انتهت المهلة، تحقق من اتصالك وحاول مجدداً');
+  } on http.ClientException {
+    throw const ApiException('تحقق من اتصالك بالإنترنت');
   } catch (_) {
     throw const ApiException('حدث خطأ، حاول لاحقاً');
-  } finally {
-    client.close();
   }
 }

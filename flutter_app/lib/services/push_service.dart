@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,9 @@ final userSegment = ValueNotifier<String>('none');
 
 const _segments = ['trial', 'paid', 'expired', 'none'];
 
+/// Push notifications are set up for the Android app only.
+bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
 class PushService {
   static String? _topic;
   static bool _started = false;
@@ -17,7 +19,7 @@ class PushService {
   /// Asks for notification permission (Android 13+) and subscribes to the
   /// "all" topic. Android only for now: iOS has no push set-up yet.
   static Future<void> start() async {
-    if (!Platform.isAndroid || _started) return;
+    if (!_android || _started) return;
     _started = true;
     try {
       final m = FirebaseMessaging.instance;
@@ -31,7 +33,7 @@ class PushService {
   /// Keeps the segment topic in step with the customer's subscription.
   static Future<void> setSegment(String segment) async {
     userSegment.value = segment;
-    if (!Platform.isAndroid || !_started) return;
+    if (!_android || !_started) return;
     final topic = 'seg_$segment';
     if (_topic == topic) return;
     try {
@@ -47,7 +49,7 @@ class PushService {
   /// On sign-out, so the next person on this phone doesn't inherit the topics.
   static Future<void> stop() async {
     userSegment.value = 'none';
-    if (!Platform.isAndroid || !_started) return;
+    if (!_android || !_started) return;
     try {
       final m = FirebaseMessaging.instance;
       await m.unsubscribeFromTopic('all');

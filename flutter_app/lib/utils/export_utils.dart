@@ -1,13 +1,13 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 import '../models/client.dart';
 import '../models/ledger.dart';
+import 'export_file.dart';
+
+export 'export_file.dart' show cleanupExportTemp;
 
 pw.Font? _arabicFont;
 
@@ -31,40 +31,6 @@ String _csvEscape(String v) {
   var t = v;
   if (_formulaStart.hasMatch(t) || (_signedText.hasMatch(t) && !_plainNumber.hasMatch(t))) t = "'$t";
   return '"${t.replaceAll('"', '""')}"';
-}
-
-Future<File> _writeTextTemp(String name, String content) async {
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/$name');
-  await file.writeAsString(content, encoding: const SystemEncoding());
-  return file;
-}
-
-Future<File> _writeBytesTemp(String name, List<int> bytes) async {
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/$name');
-  await file.writeAsBytes(bytes);
-  return file;
-}
-
-/// Exports contain personal data; the share sheet needs the file to exist
-/// until the receiving app has read it, so stale export files are purged at
-/// the next launch rather than right after sharing.
-Future<void> cleanupExportTemp() async {
-  try {
-    final dir = await getTemporaryDirectory();
-    await for (final e in dir.list()) {
-      if (e is! File) continue;
-      final name = e.uri.pathSegments.last;
-      if (name == 'clients_export.csv' ||
-          name == 'clients_export.pdf' ||
-          name == 'expenses_export.csv' ||
-          name == 'expenses_export.pdf' ||
-          name.startsWith('ledger_')) {
-        await e.delete();
-      }
-    }
-  } catch (_) {}
 }
 
 const _clientColumns = <String, String Function(Client)>{
@@ -111,8 +77,8 @@ Future<void> exportClientsCsv(List<Client> clients) async {
   final header = _clientColumns.keys.map(_csvEscape).join(',');
   final rows = clients.map((c) => _clientColumns.values.map((fn) => _csvEscape(fn(c))).join(',')).join('\r\n');
   final csv = '﻿$header\r\n$rows';
-  final file = await _writeTextTemp('clients_export.csv', csv);
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'قائمة العملاء'));
+  final file = await exportText('clients_export.csv', csv, 'text/csv');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'قائمة العملاء'));
 }
 
 Future<void> exportClientsPdf(List<Client> clients) async {
@@ -162,8 +128,8 @@ Future<void> exportClientsPdf(List<Client> clients) async {
     ),
   );
 
-  final file = await _writeBytesTemp('clients_export.pdf', await doc.save());
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'قائمة العملاء'));
+  final file = await exportBytes('clients_export.pdf', await doc.save(), 'application/pdf');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'قائمة العملاء'));
 }
 
 Future<void> exportAllLedgerCsv(List<LedgerPerson> people, List<LedgerEntry> entries) async {
@@ -183,8 +149,8 @@ Future<void> exportAllLedgerCsv(List<LedgerPerson> people, List<LedgerEntry> ent
           ].join(','))
       .join('\r\n');
   final csv = '﻿$header\r\n$rows';
-  final file = await _writeTextTemp('expenses_export.csv', csv);
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'المصروفات — جميع المعاملات'));
+  final file = await exportText('expenses_export.csv', csv, 'text/csv');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
 }
 
 Future<void> exportAllLedgerPdf(List<LedgerPerson> people, List<LedgerEntry> entries) async {
@@ -252,8 +218,8 @@ Future<void> exportAllLedgerPdf(List<LedgerPerson> people, List<LedgerEntry> ent
     ),
   );
 
-  final file = await _writeBytesTemp('expenses_export.pdf', await doc.save());
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'المصروفات — جميع المعاملات'));
+  final file = await exportBytes('expenses_export.pdf', await doc.save(), 'application/pdf');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
 }
 
 Future<void> exportLedgerCsv(LedgerPerson person, List<LedgerEntry> entries) async {
@@ -268,8 +234,8 @@ Future<void> exportLedgerCsv(LedgerPerson person, List<LedgerEntry> entries) asy
       .join('\r\n');
   final csv = '﻿$header\r\n$rows';
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  final file = await _writeTextTemp('ledger_$safeName.csv', csv);
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'كشف حساب - ${person.name}'));
+  final file = await exportText('ledger_$safeName.csv', csv, 'text/csv');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'كشف حساب - ${person.name}'));
 }
 
 Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, double balance) async {
@@ -315,6 +281,6 @@ Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, dou
   );
 
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  final file = await _writeBytesTemp('ledger_$safeName.pdf', await doc.save());
-  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: 'كشف حساب - ${person.name}'));
+  final file = await exportBytes('ledger_$safeName.pdf', await doc.save(), 'application/pdf');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'كشف حساب - ${person.name}'));
 }
