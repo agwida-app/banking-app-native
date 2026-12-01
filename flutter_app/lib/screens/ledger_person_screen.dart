@@ -301,46 +301,59 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
 
           return Stack(
             children: [
-              Column(
-                children: [
-                  if (!widget.embedded)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                      child: CurrencySwitch(value: cur, onChanged: (c) => setState(() => cur = c), colors: colors),
-                    ),
-                  Container(
-                    margin: const EdgeInsets.all(16),
-                    padding: const EdgeInsets.all(20),
-                    width: double.infinity,
-                    decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(0.3))),
+              // One scrolling page: the switch and balance card scroll away
+              // so the transactions get the full screen on a phone.
+              CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
                     child: Column(
                       children: [
-                        Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 6),
-                        Text(cur.amount(balance.abs().toStringAsFixed(2)), style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w900)),
+                        if (!widget.embedded)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                            child: CurrencySwitch(value: cur, onChanged: (c) => setState(() => cur = c), colors: colors),
+                          ),
+                        Container(
+                          margin: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(20),
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                              color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(0.3))),
+                          child: Column(
+                            children: [
+                              Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Text(cur.amount(balance.abs().toStringAsFixed(2)), style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  Expanded(
-                    child: loading
-                        ? Center(child: CircularProgressIndicator(color: colors.gold))
-                        : entries.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.receipt_long_outlined, size: 34, color: colors.textMuted.withOpacity(0.6)),
-                                    const SizedBox(height: 8),
-                                    Text('لا توجد معاملات ب${cur.label} بعد', style: TextStyle(color: colors.textMuted)),
-                                  ],
-                                ),
-                              )
-                            : ListView.builder(
-                                padding: EdgeInsets.fromLTRB(16, 0, 16, 100 + MediaQuery.paddingOf(context).bottom),
-                                itemCount: entries.length,
-                                itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _entryCard(colors, entries[i])),
-                              ),
-                  ),
+                  if (loading)
+                    SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator(color: colors.gold)))
+                  else if (entries.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.receipt_long_outlined, size: 34, color: colors.textMuted.withOpacity(0.6)),
+                            const SizedBox(height: 8),
+                            Text('لا توجد معاملات ب${cur.label} بعد', style: TextStyle(color: colors.textMuted)),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 100 + MediaQuery.paddingOf(context).bottom),
+                      sliver: SliverList.builder(
+                        itemCount: entries.length,
+                        itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _entryCard(colors, entries[i])),
+                      ),
+                    ),
                 ],
               ),
               Positioned(

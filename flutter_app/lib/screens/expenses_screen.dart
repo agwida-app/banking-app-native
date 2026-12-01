@@ -274,43 +274,62 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
             final wide = widget.embedded && isWide(context);
             final selected = wide ? people.where((p) => p.id == selectedId).firstOrNull : null;
+            // Everything scrolls as one page, so on a phone the switch,
+            // totals and search move out of the way and the names get the
+            // whole screen (instead of a small box under a fixed header).
+            Widget centered(Widget child) => SliverFillRemaining(hasScrollBody: false, child: Center(child: child));
             final list = Column(
               children: [
                 OfflineBanner(isOffline: isOffline),
-                _header(colors),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: CurrencySwitch(value: cur, onChanged: _setCurrency, colors: colors),
-                ),
-                if (people.isNotEmpty) _summary(colors, allEntries),
-                if (people.isNotEmpty) _exportButton(colors, people, allEntries),
-                if (people.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    child: _searchField(colors),
-                  ),
-                const SizedBox(height: 12),
                 Expanded(
-                  child: loading
-                      ? Center(child: CircularProgressIndicator(color: colors.gold))
-                      : people.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.people_outline, size: 34, color: colors.textMuted.withOpacity(0.6)),
-                                  const SizedBox(height: 8),
-                                  Text('لا يوجد أشخاص بعد — اضغط + لإضافة أول شخص', style: TextStyle(color: colors.textMuted)),
-                                ],
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _header(colors),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                              child: CurrencySwitch(value: cur, onChanged: _setCurrency, colors: colors),
+                            ),
+                            if (people.isNotEmpty) _summary(colors, allEntries),
+                            if (people.isNotEmpty) Center(child: _exportButton(colors, people, allEntries)),
+                            if (people.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                                child: _searchField(colors),
                               ),
-                            )
-                          : filteredPeople.isEmpty
-                              ? Center(child: Text('لا توجد نتائج', style: TextStyle(color: colors.textMuted)))
-                              : ListView.builder(
-                                  padding: EdgeInsets.fromLTRB(16, 4, 16, 100 + MediaQuery.paddingOf(context).bottom),
-                                  itemCount: filteredPeople.length,
-                                  itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id), wide)),
-                                ),
+                            const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                      if (loading)
+                        centered(CircularProgressIndicator(color: colors.gold))
+                      else if (people.isEmpty)
+                        centered(Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.people_outline, size: 34, color: colors.textMuted.withOpacity(0.6)),
+                            const SizedBox(height: 8),
+                            Text('لا يوجد أشخاص بعد — اضغط + لإضافة أول شخص', style: TextStyle(color: colors.textMuted)),
+                          ],
+                        ))
+                      else if (filteredPeople.isEmpty)
+                        centered(Text('لا توجد نتائج', style: TextStyle(color: colors.textMuted)))
+                      else
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(16, 4, 16, 100 + MediaQuery.paddingOf(context).bottom),
+                          sliver: SliverList.builder(
+                            itemCount: filteredPeople.length,
+                            itemBuilder: (context, i) => FadeSlideIn(
+                                index: i,
+                                animate: _animateRows,
+                                child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id), wide)),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             );
