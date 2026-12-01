@@ -7,6 +7,7 @@ import '../models/offer.dart';
 import '../screens/auth_screen.dart' show whatsappUrl;
 import '../services/push_service.dart';
 import '../theme/app_theme.dart';
+import '../config/build_flags.dart';
 
 const _dismissedKey = 'dismissed_offers';
 
@@ -39,6 +40,9 @@ class _OffersBannerState extends State<OffersBanner> {
 
   @override
   Widget build(BuildContext context) {
+    // Offers sell the subscription outside Google Play's billing: not shown
+    // in the Play build.
+    if (kPlayStoreBuild) return const SizedBox.shrink();
     final colors = widget.colors;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('offers').where('active', isEqualTo: true).snapshots(),

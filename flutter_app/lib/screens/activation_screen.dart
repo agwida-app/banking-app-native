@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/offers_banner.dart';
 import '../widgets/responsive.dart';
+import '../config/build_flags.dart';
 import '../services/user_service.dart' show accountLabel;
 import 'auth_screen.dart' show whatsappUrl;
 
@@ -131,10 +132,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     Text(widget.user.identity, style: TextStyle(fontSize: 13, color: colors.textMuted)),
                     const SizedBox(height: 20),
                     if (widget.subStatus == 'expired')
-                      MessageBanner(text: widget.wasTrial ? 'انتهت تجربتك المجانية — اشترك للمتابعة' : 'انتهى اشتراكك — جدّد للمتابعة'),
+                      MessageBanner(
+                          text: kPlayStoreBuild
+                              ? (widget.wasTrial ? 'انتهت تجربتك المجانية — فعّل اشتراكك بكود للمتابعة' : 'انتهى اشتراكك — فعّل بكود للمتابعة')
+                              : (widget.wasTrial ? 'انتهت تجربتك المجانية — اشترك للمتابعة' : 'انتهى اشتراكك — جدّد للمتابعة')),
                     PayNowCard(colors: colors),
                     const SizedBox(height: 14),
-                    Text('أو فعّل بكود (هدية أو اشتراك مدفوع مسبقاً)', style: TextStyle(fontSize: 12, color: colors.textMuted)),
+                    Text(kPlayStoreBuild ? 'فعّل اشتراكك بكود التفعيل' : 'أو فعّل بكود (هدية أو اشتراك مدفوع مسبقاً)', style: TextStyle(fontSize: 12, color: colors.textMuted)),
                     const SizedBox(height: 10),
                     OffersBanner(colors: colors),
                     const SizedBox(height: 14),

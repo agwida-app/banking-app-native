@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import 'common.dart';
 import 'price_tag.dart';
 import 'responsive.dart';
+import '../config/build_flags.dart';
 
 /// Subscription card with "Pay now"; the payment happens on the checkout
 /// page. The year is added by the server and the app's subscription listener
@@ -60,6 +61,18 @@ class _PayNowCardState extends State<PayNowCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Google Play build: no in-app purchase. Only the owner's "free year"
+    // (price 0, nothing to pay) stays, since that isn't a sale.
+    if (kPlayStoreBuild) {
+      return ValueListenableBuilder<AppConfig>(
+        valueListenable: appConfig,
+        builder: (context, c, _) => c.isFree ? _card(context) : const SizedBox.shrink(),
+      );
+    }
+    return _card(context);
+  }
+
+  Widget _card(BuildContext context) {
     final colors = widget.colors;
     return Hero(
       tag: 'checkout-summary',
@@ -160,6 +173,7 @@ class _SummaryHeader extends StatelessWidget {
 
 /// Opens the checkout page (fade + rise). Returns true when paid.
 Future<bool?> openCheckout(BuildContext context, AppColors colors, {String? resumePaymentId}) {
+  if (kPlayStoreBuild) return Future.value(null); // no in-app payment on Google Play
   return Navigator.of(context).push<bool>(PageRouteBuilder(
     transitionDuration: const Duration(milliseconds: 380),
     reverseTransitionDuration: const Duration(milliseconds: 280),

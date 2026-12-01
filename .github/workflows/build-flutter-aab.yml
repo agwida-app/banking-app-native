@@ -57,7 +57,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         # versionCode must increase on every Play upload and exceed the 4 the
         # old Expo build used, so derive it from the run number.
-        run: flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --build-number=$((100 + GITHUB_RUN_NUMBER))
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=PLAY_STORE=true --build-number=$((100 + GITHUB_RUN_NUMBER))
 
       - name: Upload debug symbols (needed to read obfuscated crash traces)
         uses: actions/upload-artifact@v4

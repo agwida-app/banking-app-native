@@ -20,6 +20,7 @@ import 'expenses_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import '../services/app_config.dart';
+import '../config/build_flags.dart';
 
 class HomeScreen extends StatefulWidget {
   final int? subDays;
@@ -395,7 +396,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
               ValueListenableBuilder<AppConfig>(
                 valueListenable: appConfig,
                 builder: (context, cfg, _) => GestureDetector(
-                onTap: () => openCheckout(context, colors),
+                onTap: kPlayStoreBuild ? null : () => openCheckout(context, colors),
                 child: Container(
                   margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                   padding: const EdgeInsets.all(10),
@@ -411,7 +412,9 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                            widget.isTrial
+                            kPlayStoreBuild
+                                ? (widget.isTrial ? 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام' : 'اشتراكك ينتهي خلال ${widget.subDays} أيام')
+                                : widget.isTrial
                                 ? (cfg.hasDiscount
                                     ? 'تجربتك تنتهي خلال ${widget.subDays} أيام — ${cfg.discountLabel}: سنة كاملة بـ ${cfg.priceText} بدلاً من ${AppConfig.money(cfg.price)}'
                                     : 'تجربتك المجانية تنتهي خلال ${widget.subDays} أيام — اشترك لسنة كاملة بـ ${cfg.priceText}')
@@ -419,7 +422,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                             style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12),
                             textAlign: TextAlign.center),
                       ),
-                      ...[
+                      if (!kPlayStoreBuild) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
