@@ -35,11 +35,16 @@ jobs:
       - name: Decode upload keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
-          keytool -list -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" -alias upload >/dev/null \
-            || { echo "Keystore failed to open: ANDROID_KEYSTORE_BASE64 was likely pasted incorrectly, or the password is wrong"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null \
+            || { echo "Keystore failed to open: ANDROID_KEYSTORE_BASE64 was likely pasted incorrectly, or the password/alias is wrong"; exit 1; }
+          # Public fingerprints only: compare with Play Console > App integrity >
+          # Upload key certificate. They must match or Play rejects the upload.
+          keytool -list -v -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | grep -E "SHA1:|SHA256:"
 
       - name: Install dependencies
         run: flutter pub get
