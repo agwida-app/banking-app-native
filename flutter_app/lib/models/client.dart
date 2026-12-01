@@ -34,7 +34,6 @@ class Client {
   final String paymentType;
   final bool cardBooked;
   final String bookingDate;
-  final String pinCode;
   final String soldTo;
   final bool isSold;
   final String notes;
@@ -61,7 +60,6 @@ class Client {
     this.paymentType = '',
     this.cardBooked = false,
     this.bookingDate = '',
-    this.pinCode = '',
     this.soldTo = '',
     this.isSold = false,
     this.notes = '',
@@ -94,7 +92,6 @@ class Client {
       paymentType: d['paymentType'] ?? '',
       cardBooked: d['cardBooked'] ?? false,
       bookingDate: d['bookingDate'] ?? '',
-      pinCode: d['pinCode'] ?? '',
       soldTo: d['soldTo'] ?? '',
       isSold: d['isSold'] ?? false,
       notes: d['notes'] ?? '',
@@ -122,7 +119,6 @@ class Client {
         'paymentType': paymentType,
         'cardBooked': cardBooked,
         'bookingDate': bookingDate,
-        'pinCode': pinCode,
         'soldTo': soldTo,
         'isSold': isSold,
         'notes': notes,
@@ -144,7 +140,6 @@ class Client {
     String? paymentType,
     bool? cardBooked,
     String? bookingDate,
-    String? pinCode,
     String? soldTo,
     bool? isSold,
     String? notes,
@@ -166,7 +161,6 @@ class Client {
       paymentType: paymentType ?? this.paymentType,
       cardBooked: cardBooked ?? this.cardBooked,
       bookingDate: bookingDate ?? this.bookingDate,
-      pinCode: pinCode ?? this.pinCode,
       soldTo: soldTo ?? this.soldTo,
       isSold: isSold ?? this.isSold,
       notes: notes ?? this.notes,

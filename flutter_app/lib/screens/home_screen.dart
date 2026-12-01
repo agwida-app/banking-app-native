@@ -378,6 +378,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
       builder: (context, snapshot) {
         final loading = snapshot.connectionState == ConnectionState.waiting;
         final isOffline = snapshot.data?.metadata.isFromCache ?? false;
+        _erasePins(snapshot.data?.docs);
         final clients = (snapshot.data?.docs ?? []).map((d) => Client.fromDoc(d.id, d.data())).toList()
           ..sort((a, b) => (b.createdAt?.toDate() ?? DateTime.now()).compareTo(a.createdAt?.toDate() ?? DateTime.now()));
         final filtered = _applyFilters(clients);
@@ -447,6 +448,26 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
         );
       },
     );
+  }
+
+  bool _pinsErased = false;
+
+  /// Card PINs are no longer stored (store policies and card-security rules
+  /// forbid keeping other people's PINs). Older records may still hold one:
+  /// remove the field once, from the user's own client documents.
+  void _erasePins(List<QueryDocumentSnapshot<Map<String, dynamic>>>? docs) {
+    if (_pinsErased || docs == null || docs.isEmpty) return;
+    _pinsErased = true;
+    final withPin = docs.where((d) => d.data().containsKey('pinCode')).toList();
+    if (withPin.isEmpty) return;
+    final db = FirebaseFirestore.instance;
+    for (var i = 0; i < withPin.length; i += 400) {
+      final batch = db.batch();
+      for (final d in withPin.skip(i).take(400)) {
+        batch.update(d.reference, {'pinCode': FieldValue.delete()});
+      }
+      batch.commit().catchError((_) {});
+    }
   }
 
   Widget _labeledChips(AppColors colors, String selected, Map<String, String> optionLabels, ValueChanged<String> onSelect) {

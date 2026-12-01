@@ -96,7 +96,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       _Row('نوع الحجز', client.paymentType.isEmpty ? '—' : client.paymentType),
       _Row('حالة البطاقة', client.cardBooked ? 'تم الحجز' : 'لم يتم'),
       _Row('تاريخ الحجز', client.bookingDate.isEmpty ? '—' : client.bookingDate),
-      _Row('الرقم السري', client.pinCode.isEmpty ? '—' : client.pinCode, canCopy: true),
       _Row('حالة البيع', client.isSold ? 'تم البيع' : 'لم يُباع'),
       _Row('بيعت إلى', client.soldTo.isEmpty ? '—' : client.soldTo),
       _Row('ملاحظات', client.notes.isEmpty ? '—' : client.notes),

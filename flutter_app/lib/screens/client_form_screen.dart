@@ -30,7 +30,6 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
   late final amountCtrl = TextEditingController(text: widget.existing?.amount);
   late final purchasedByCtrl = TextEditingController(text: widget.existing?.purchasedBy);
   late final bookingDateCtrl = TextEditingController(text: widget.existing?.bookingDate);
-  late final pinCtrl = TextEditingController(text: widget.existing?.pinCode);
   late final soldToCtrl = TextEditingController(text: widget.existing?.soldTo);
   late final notesCtrl = TextEditingController(text: widget.existing?.notes);
 
@@ -56,7 +55,6 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
       amountCtrl,
       purchasedByCtrl,
       bookingDateCtrl,
-      pinCtrl,
       soldToCtrl,
       notesCtrl,
     ]) {
@@ -92,7 +90,6 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
       paymentType: paymentType,
       cardBooked: cardBooked,
       bookingDate: bookingDateCtrl.text.trim(),
-      pinCode: pinCtrl.text.trim(),
       soldTo: soldToCtrl.text.trim(),
       isSold: isSold,
       notes: notesCtrl.text.trim(),
@@ -106,6 +103,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
     final future = isEdit
         ? col.doc(widget.existing!.id).update({
             ...data,
+            'pinCode': FieldValue.delete(),
             'updatedBy': user.identity,
             'updatedAt': FieldValue.serverTimestamp(),
           })
@@ -205,7 +203,6 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
             ),
           ),
           ThemedField(label: 'تاريخ الحجز', controller: bookingDateCtrl, colors: colors, hint: '2026-01-01'),
-          ThemedField(label: 'الرقم السري', controller: pinCtrl, colors: colors, keyboardType: TextInputType.number),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('تم حجز البطاقة', style: TextStyle(color: colors.textSoft)),

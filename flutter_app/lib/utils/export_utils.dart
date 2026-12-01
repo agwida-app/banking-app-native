@@ -40,7 +40,6 @@ const _clientColumns = <String, String Function(Client)>{
   'نوع الحجز': _cPaymentType,
   'حالة البطاقة': _cBookedLabel,
   'تاريخ الحجز': _cBookingDate,
-  'الرقم السري': _cPin,
   'تم البيع': _cSoldLabel,
   'بيعت إلى': _cSoldTo,
   'اشترى من طرف': _cPurchasedBy,
@@ -60,7 +59,6 @@ String _cCurrency(Client c) => c.currency;
 String _cPaymentType(Client c) => c.paymentType;
 String _cBookedLabel(Client c) => c.cardBooked ? 'تم الحجز' : 'لم يتم';
 String _cBookingDate(Client c) => c.bookingDate;
-String _cPin(Client c) => c.pinCode;
 String _cSoldLabel(Client c) => c.isSold ? 'نعم' : 'لا';
 String _cSoldTo(Client c) => c.soldTo;
 String _cPurchasedBy(Client c) => c.purchasedBy;
