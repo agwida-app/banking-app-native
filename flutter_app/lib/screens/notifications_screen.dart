@@ -92,8 +92,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text('الإشعارات'),
       ),

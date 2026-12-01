@@ -50,7 +50,7 @@ class _AdminCustomersTabState extends State<AdminCustomersTab> {
               Text('تبدأ المدة من الآن، ويُضاف الاشتراك إلى اشتراكه الحالي.', style: TextStyle(color: colors.textMuted, fontSize: 11.5)),
               const SizedBox(height: 14),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   Navigator.pop(ctx);
                   _grant(c, days);

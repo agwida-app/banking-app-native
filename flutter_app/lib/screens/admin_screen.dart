@@ -40,8 +40,8 @@ class _AdminScreenState extends State<AdminScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text('لوحة المدير'),
         actions: [
@@ -106,17 +106,17 @@ class _AdminScreenState extends State<AdminScreen> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: isSel ? colors.gold : colors.card,
+            color: isSel ? colors.primary : colors.card,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: isSel ? colors.gold : colors.borderSoft),
+            border: Border.all(color: isSel ? colors.primary : colors.borderSoft),
           ),
           alignment: Alignment.center,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: isSel ? Colors.white : colors.textSoft),
+              Icon(icon, size: 18, color: isSel ? colors.onPrimary : colors.textSoft),
               const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isSel ? Colors.white : colors.textSoft)),
+              Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isSel ? colors.onPrimary : colors.textSoft)),
             ],
           ),
         ),
@@ -183,7 +183,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: colors.bg),
+          style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
           onPressed: saving ? null : _submit,
           child: saving ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('حفظ'),
         ),
@@ -483,7 +483,7 @@ class _SubsTabState extends State<_SubsTab> {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: colors.bg, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+                    style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
                     onPressed: _openCreateSheet,
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('كود جديد'),

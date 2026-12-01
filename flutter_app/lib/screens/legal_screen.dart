@@ -79,8 +79,8 @@ class LegalScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(isPrivacy ? 'سياسة الخصوصية' : 'شروط الاستخدام'),
       ),

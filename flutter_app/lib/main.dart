@@ -33,8 +33,8 @@ class BankingApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.watch<ThemeController>().colors;
-    final scheme = ColorScheme.fromSeed(seedColor: colors.gold, brightness: Brightness.light).copyWith(
-      primary: colors.gold,
+    final scheme = ColorScheme.fromSeed(seedColor: colors.primary, brightness: Brightness.light).copyWith(
+      primary: colors.primary,
       surface: colors.bg,
     );
     // Slide transitions with an edge-swipe back gesture on every platform

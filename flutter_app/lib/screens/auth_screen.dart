@@ -543,7 +543,7 @@ class _AuthScreenState extends State<AuthScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: isSel ? colors.gold : Colors.transparent,
+            color: isSel ? colors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           alignment: Alignment.center,
@@ -551,7 +551,7 @@ class _AuthScreenState extends State<AuthScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: isSel ? colors.bg : colors.textMuted,
+                color: isSel ? colors.onPrimary : colors.textMuted,
               )),
         ),
       ),

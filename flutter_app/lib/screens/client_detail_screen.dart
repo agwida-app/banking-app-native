@@ -113,8 +113,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(client.name),
         actions: [
@@ -183,7 +183,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: colors.bg),
+                  style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClientFormScreen(existing: client))),
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('تعديل'),

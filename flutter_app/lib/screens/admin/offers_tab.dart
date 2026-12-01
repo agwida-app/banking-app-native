@@ -101,7 +101,7 @@ class AdminOffersTab extends StatelessWidget {
                         style: TextStyle(fontSize: 12, color: colors.textSoft, fontWeight: FontWeight.w600)),
                   ),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: Colors.white),
+                    style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
                     onPressed: () => _openForm(context),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('عرض جديد'),

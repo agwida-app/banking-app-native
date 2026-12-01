@@ -18,6 +18,10 @@ class AppColors {
   final Color fieldBg;
   final Color fieldText;
   final Color fieldBorder;
+  /// Brand navy from the logo: app bars, main buttons, FAB, hero surfaces.
+  final Color primary;
+  /// Text/icons drawn on [primary] (the logo's gold).
+  final Color onPrimary;
 
   const AppColors({
     required this.mode,
@@ -36,52 +40,59 @@ class AppColors {
     required this.fieldBg,
     required this.fieldText,
     required this.fieldBorder,
+    required this.primary,
+    required this.onPrimary,
   });
 }
 
-// The app's primary palette: white with a calm muted-navy accent (named
-// "darkColors" only for historical/minimal-diff reasons — it is the
-// default theme, not a dark background).
+// Brand palette, taken from the logo: navy (#0E2560) and gold (#E1C169).
+// "darkColors" is the default theme (ivory background, navy bars, gold
+// accents); the name is historical — it is not a dark background.
+const kBrandNavy = Color(0xFF0E2560);
+const kBrandGold = Color(0xFFE1C169);
+
 const darkColors = AppColors(
   mode: 'dark',
-  bg: Color(0xFFFFFFFF),
-  card: Color(0xFFF5F7FA),
-  border: Color(0x333B5B82),
-  borderSoft: Color(0x263B5B82),
-  gold: Color(0xFF3B5B82),
-  goldSoft: Color(0x1A3B5B82),
-  text: Color(0xFF1C2B3A),
-  textSoft: Color(0xFF46566B),
-  textMuted: Color(0xFF58667E),
-  inputBg: Color(0x0A1C2B3A),
-  inputBorder: Color(0x1F1C2B3A),
+  bg: Color(0xFFF7F5EF),
+  card: Color(0xFFFFFFFF),
+  border: Color(0x4DB8913A),
+  borderSoft: Color(0x33B8913A),
+  // Deeper gold for text and accents so it stays readable on ivory/white.
+  gold: Color(0xFF9A7428),
+  goldSoft: Color(0x24B8913A),
+  text: Color(0xFF0E1E3F),
+  textSoft: Color(0xFF3A4763),
+  textMuted: Color(0xFF5F687C),
+  inputBg: Color(0x0A0E1E3F),
+  inputBorder: Color(0x240E1E3F),
   overlay: Color(0x14000000),
-  // Distinct from both bg (white) and card (near-white) so fields read as
-  // clear boxes wherever they're placed, backed by a visible border.
-  fieldBg: Color(0xFFF1F4F8),
-  fieldText: Color(0xFF1C2B3A),
-  fieldBorder: Color(0x331C2B3A),
+  fieldBg: Color(0xFFFCFBF8),
+  fieldText: Color(0xFF0E1E3F),
+  fieldBorder: Color(0x400E1E3F),
+  primary: kBrandNavy,
+  onPrimary: kBrandGold,
 );
 
+// Alternative: plain white background with the same navy and gold.
 const lightColors = AppColors(
   mode: 'light',
-  bg: Color(0xFFF5F3ED),
-  card: Color(0xFFFFFFFF),
-  border: Color(0x598A6A22),
-  borderSoft: Color(0x408A6A22),
-  gold: Color(0xFF8A6A22),
-  goldSoft: Color(0x1A8A6A22),
-  text: Color(0xFF0A1628),
-  textSoft: Color(0xFF33415C),
-  textMuted: Color(0xFF58667E),
-  inputBg: Color(0x0A0A1628),
-  inputBorder: Color(0x1F0A1628),
+  bg: Color(0xFFFFFFFF),
+  card: Color(0xFFFAF8F3),
+  border: Color(0x4DB8913A),
+  borderSoft: Color(0x33B8913A),
+  gold: Color(0xFF9A7428),
+  goldSoft: Color(0x24B8913A),
+  text: Color(0xFF0E2560),
+  textSoft: Color(0xFF3A4763),
+  textMuted: Color(0xFF5F687C),
+  inputBg: Color(0x0A0E2560),
+  inputBorder: Color(0x240E2560),
   overlay: Color(0x14000000),
-  // Distinct from both bg (cream) and card (white) so fields read as
-  // clear boxes wherever they're placed, backed by a visible border.
-  fieldBg: Color(0xFFFAF8F3),
-  fieldText: Color(0xFF0A1628),
-  fieldBorder: Color(0x330A1628),
+  fieldBg: Color(0xFFF7F5EF),
+  fieldText: Color(0xFF0E2560),
+  fieldBorder: Color(0x400E2560),
+  primary: kBrandNavy,
+  onPrimary: kBrandGold,
 );
 
 // Status colors tuned to pass WCAG AA (4.5:1) as text on the white/cream

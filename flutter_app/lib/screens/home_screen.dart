@@ -63,12 +63,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         automaticallyImplyLeading: false,
-        title: const Text('إدارة بطاقاتك', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+        title: Text('إدارة بطاقاتك', style: TextStyle(color: colors.onPrimary, fontSize: 16, fontWeight: FontWeight.w900)),
         actions: [
           const NotificationsBell(),
           IconButton(
@@ -211,7 +212,7 @@ class _NavItem extends StatelessWidget {
                   selected ? spec.activeIcon : spec.icon,
                   key: ValueKey(selected),
                   size: 24,
-                  color: selected ? colors.gold : colors.textSoft,
+                  color: selected ? colors.primary : colors.textSoft,
                 ),
               ),
             ),
@@ -727,8 +728,8 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
           bottom: 22,
           left: 16,
           child: FloatingActionButton(
-            backgroundColor: colors.gold,
-            foregroundColor: colors.bg,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ClientFormScreen())),
             child: const Icon(Icons.add, size: 28),
           ),

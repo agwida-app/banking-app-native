@@ -101,7 +101,7 @@ class _OffersBannerState extends State<OffersBanner> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+                style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary, visualDensity: VisualDensity.compact),
                 onPressed: () {
                   final msg = Uri.encodeComponent('أريد الاستفادة من العرض: ${o.title}');
                   launchUrl(Uri.parse('$whatsappUrl?text=$msg'), mode: LaunchMode.externalApplication);

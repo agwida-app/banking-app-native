@@ -167,10 +167,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [colors.gold, colors.gold.withOpacity(0.7)]),
-            boxShadow: [BoxShadow(color: colors.gold.withOpacity(0.4), blurRadius: 16, offset: const Offset(0, 6))],
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [colors.primary, const Color(0xFF1B3A80)]),
+            boxShadow: [BoxShadow(color: colors.primary.withOpacity(0.35), blurRadius: 16, offset: const Offset(0, 6))],
           ),
-          child: Icon(Icons.person_add_alt_1, color: colors.bg, size: 26),
+          child: Icon(Icons.person_add_alt_1, color: colors.onPrimary, size: 26),
         ),
       ),
     );
@@ -259,8 +259,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text('المصروفات'),
       ),

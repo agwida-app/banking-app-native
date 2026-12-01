@@ -275,7 +275,7 @@ class _AppGateState extends State<AppGate> {
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: colors.gold, foregroundColor: colors.bg),
+                  style: FilledButton.styleFrom(backgroundColor: colors.primary, foregroundColor: colors.onPrimary),
                   onPressed: () => FirebaseAuth.instance.signOut(),
                   child: const Text('تسجيل خروج'),
                 ),

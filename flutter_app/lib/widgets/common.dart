@@ -191,7 +191,7 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = foreground ?? colors.bg;
+    final fg = foreground ?? colors.onPrimary;
     return LayoutBuilder(
       builder: (context, constraints) {
         return Center(
@@ -201,7 +201,7 @@ class PrimaryButton extends StatelessWidget {
             width: loading ? _circleSize : constraints.maxWidth,
             height: _height,
             decoration: BoxDecoration(
-              color: background ?? colors.gold,
+              color: background ?? colors.primary,
               borderRadius: BorderRadius.circular(loading ? _circleSize / 2 : 10),
             ),
             clipBehavior: Clip.antiAlias,

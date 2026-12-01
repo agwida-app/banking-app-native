@@ -126,8 +126,8 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.gold,
-        foregroundColor: Colors.white,
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(isEdit ? 'تعديل عميل' : 'إضافة عميل'),
       ),
