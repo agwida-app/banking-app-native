@@ -122,7 +122,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Future<void> _export(List<LedgerPerson> people, List<LedgerEntry> entries) async {
     final colors = context.read<ThemeController>().colors;
     final choice = await showExportPicker(context, colors);
-    if (choice == 'csv') await exportAllLedgerCsv(people, entries);
+    if (choice == 'xlsx') await exportAllLedgerExcel(people, entries);
     if (choice == 'pdf') await exportAllLedgerPdf(people, entries);
   }
 

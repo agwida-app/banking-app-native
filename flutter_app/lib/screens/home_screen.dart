@@ -293,7 +293,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
   Future<void> _export(List<Client> clients) async {
     final colors = context.read<ThemeController>().colors;
     final choice = await showExportPicker(context, colors);
-    if (choice == 'csv') await exportClientsCsv(clients);
+    if (choice == 'xlsx') await exportClientsExcel(clients);
     if (choice == 'pdf') await exportClientsPdf(clients);
   }
 

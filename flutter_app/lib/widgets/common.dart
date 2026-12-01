@@ -26,7 +26,7 @@ Future<String?> showExportPicker(BuildContext context, AppColors colors) {
             ),
             Text('تصدير ومشاركة', style: TextStyle(color: colors.text, fontSize: 16, fontWeight: FontWeight.w900)),
             const SizedBox(height: 14),
-            _ExportOption(colors: colors, icon: Icons.table_chart_outlined, label: 'CSV — جدول بيانات', value: 'csv'),
+            _ExportOption(colors: colors, icon: Icons.table_chart_outlined, label: 'Excel — جدول ملوّن', value: 'xlsx'),
             const SizedBox(height: 8),
             _ExportOption(colors: colors, icon: Icons.picture_as_pdf_outlined, label: 'PDF — ملف منسّق', value: 'pdf'),
           ],

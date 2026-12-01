@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -6,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/client.dart';
 import '../models/ledger.dart';
 import 'export_file.dart';
+import 'xlsx.dart';
 
 export 'export_file.dart' show cleanupExportTemp;
 
@@ -20,18 +23,8 @@ Future<pw.Font> _loadArabicFont() async {
 
 String _fmtDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-final _formulaStart = RegExp(r'^[=@\t\r]');
-final _signedText = RegExp(r'^[+-]');
-final _plainNumber = RegExp(r'^[+-]?[\d\s().-]+$');
-
-/// Quotes a CSV cell and defuses spreadsheet formula injection: Excel/Sheets
-/// run cells that start with = @ (or +/- followed by text) as formulas, so
-/// those get a leading apostrophe. Plain numbers and phone numbers are kept.
-String _csvEscape(String v) {
-  var t = v;
-  if (_formulaStart.hasMatch(t) || (_signedText.hasMatch(t) && !_plainNumber.hasMatch(t))) t = "'$t";
-  return '"${t.replaceAll('"', '""')}"';
-}
+// Excel cells are written as inline strings (never formulas), so text that
+// starts with = + - @ cannot run as a formula when the file is opened.
 
 const _clientColumns = <String, String Function(Client)>{
   'الاسم': _cName,
@@ -73,214 +66,359 @@ String _cSoldTo(Client c) => c.soldTo;
 String _cPurchasedBy(Client c) => c.purchasedBy;
 String _cNotes(Client c) => c.notes;
 
-Future<void> exportClientsCsv(List<Client> clients) async {
-  final header = _clientColumns.keys.map(_csvEscape).join(',');
-  final rows = clients.map((c) => _clientColumns.values.map((fn) => _csvEscape(fn(c))).join(',')).join('\r\n');
-  final csv = '﻿$header\r\n$rows';
-  final file = await exportText('clients_export.csv', csv, 'text/csv');
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'قائمة العملاء'));
+// ---------- shared look ----------
+// Calm brand colours: navy + gold header, soft green for "لنا", soft red for
+// "لهم" — muted shades, nothing loud.
+const _navy = PdfColor.fromInt(0xFF0E2560);
+const _gold = PdfColor.fromInt(0xFFE1C169);
+const _ink = PdfColor.fromInt(0xFF1F2A44);
+const _muted = PdfColor.fromInt(0xFF6B7385);
+const _line = PdfColor.fromInt(0xFFE3DCCB);
+const _greenBg = PdfColor.fromInt(0xFFEAF5EE);
+const _greenText = PdfColor.fromInt(0xFF2E7D4F);
+const _redBg = PdfColor.fromInt(0xFFFBEDED);
+const _redText = PdfColor.fromInt(0xFFB04A4A);
+const _amberBg = PdfColor.fromInt(0xFFFBF3E2);
+const _amberText = PdfColor.fromInt(0xFF9A6A12);
+const _sumBg = PdfColor.fromInt(0xFFF6EFDC);
+
+const _xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+final _money = NumberFormat('#,##0.00', 'en');
+String _m(double v) => _money.format(v);
+String _today() => _fmtDate(DateTime.now());
+
+/// Net position label: who the balance is in favour of.
+({String label, bool? lana}) _net(double lana, double lahom) {
+  final net = lana - lahom;
+  if (net.abs() < 0.005) return (label: 'الحساب متصافٍ', lana: null);
+  return net > 0 ? (label: 'الصافي لنا', lana: true) : (label: 'الصافي لهم', lana: false);
+}
+
+pw.Widget _pdfHeader(String title, {String? subtitle}) => pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 14),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: const pw.BoxDecoration(color: _navy, borderRadius: pw.BorderRadius.all(pw.Radius.circular(10))),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(title, style: const pw.TextStyle(fontSize: 17, color: _gold)),
+                if (subtitle != null) pw.Text(subtitle, style: const pw.TextStyle(fontSize: 12, color: PdfColors.white)),
+              ],
+            ),
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text('إدارة بطاقاتك', style: const pw.TextStyle(fontSize: 11, color: _gold)),
+              pw.Text(_today(), style: const pw.TextStyle(fontSize: 9, color: PdfColors.white)),
+            ],
+          ),
+        ],
+      ),
+    );
+
+/// A table whose rows can be tinted. [cells] are in reading order (right to
+/// left); the pdf package lays columns out left to right, so they are
+/// reversed here. [tint] gives each row's background (null = white) and
+/// [emphasis] which column index (reading order) gets bold coloured text.
+pw.Widget _pdfTable({
+  required List<String> headers,
+  required List<List<String>> cells,
+  required List<double> flex,
+  List<PdfColor?>? rowBg,
+  List<PdfColor?>? rowFg,
+  int? emphasis,
+  Set<int> numeric = const {},
+}) {
+  final n = headers.length;
+  pw.Widget cell(String t, {PdfColor color = _ink, bool bold = false, bool center = false, bool header = false}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: pw.Text(
+          t,
+          textAlign: center ? pw.TextAlign.center : pw.TextAlign.right,
+          style: pw.TextStyle(fontSize: header ? 10.5 : 10, color: color, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal),
+        ),
+      );
+  return pw.Table(
+    border: pw.TableBorder.all(color: _line, width: 0.6),
+    columnWidths: {for (var i = 0; i < n; i++) i: pw.FlexColumnWidth(flex.reversed.toList()[i])},
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: _navy),
+        repeat: true,
+        children: [for (final h in headers.reversed) cell(h, color: _gold, center: true, header: true)],
+      ),
+      for (var r = 0; r < cells.length; r++)
+        pw.TableRow(
+          decoration: pw.BoxDecoration(color: rowBg?[r] ?? (r.isOdd ? const PdfColor.fromInt(0xFFFCFBF8) : PdfColors.white)),
+          children: [
+            for (var c = n - 1; c >= 0; c--)
+              cell(
+                cells[r][c],
+                color: c == emphasis && rowFg?[r] != null ? rowFg![r]! : _ink,
+                bold: c == emphasis,
+                center: c == emphasis || numeric.contains(c),
+              ),
+          ],
+        ),
+    ],
+  );
+}
+
+pw.Widget _pdfSummary(double lana, double lahom) {
+  final net = _net(lana, lahom);
+  final netColor = net.lana == null ? _navy : (net.lana! ? _greenText : _redText);
+  final netBg = net.lana == null ? _sumBg : (net.lana! ? _greenBg : _redBg);
+  pw.Widget line(String label, double v, PdfColor color) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 3),
+        child: pw.Row(children: [
+          pw.Expanded(child: pw.Text(label, style: const pw.TextStyle(fontSize: 12, color: _ink))),
+          pw.Text('${_m(v)} د.ل', style: pw.TextStyle(fontSize: 12, color: color, fontWeight: pw.FontWeight.bold)),
+        ]),
+      );
+  return pw.Container(
+    margin: const pw.EdgeInsets.only(top: 18),
+    decoration: pw.BoxDecoration(
+      color: _sumBg,
+      border: pw.Border.all(color: _line),
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
+    ),
+    padding: const pw.EdgeInsets.all(14),
+    child: pw.Column(children: [
+      line('إجمالي لنا', lana, _greenText),
+      line('إجمالي لهم', lahom, _redText),
+      pw.SizedBox(height: 8),
+      pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: pw.BoxDecoration(color: netBg, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)), border: pw.Border.all(color: netColor, width: 0.8)),
+        child: pw.Row(children: [
+          pw.Expanded(child: pw.Text(net.label, style: pw.TextStyle(fontSize: 14, color: netColor, fontWeight: pw.FontWeight.bold))),
+          if (net.lana != null)
+            pw.Text('${_m((lana - lahom).abs())} د.ل', style: pw.TextStyle(fontSize: 15, color: netColor, fontWeight: pw.FontWeight.bold)),
+        ]),
+      ),
+    ]),
+  );
+}
+
+Future<void> _sharePdf(pw.Document doc, String fileName, String subject) async {
+  final file = await exportBytes(fileName, await doc.save(), 'application/pdf');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: subject));
+}
+
+Future<void> _shareXlsx(String fileName, String sheet, List<List<XCell>> rows, List<double> widths, String subject) async {
+  final bytes = buildXlsx(sheetName: sheet, rows: rows, widths: widths);
+  final file = await exportBytes(fileName, bytes, _xlsxMime);
+  await SharePlus.instance.share(ShareParams(files: [file], subject: subject));
+}
+
+List<XCell> _xlsxTitle(String t, int cols) => [XCell(t, XStyle.title), for (var i = 1; i < cols; i++) const XCell(null, XStyle.normal)];
+List<XCell> _xlsxNote(String t, int cols) => [XCell(t, XStyle.muted), for (var i = 1; i < cols; i++) const XCell(null, XStyle.normal)];
+
+List<List<XCell>> _xlsxSummary(double lana, double lahom, int cols) {
+  final net = _net(lana, lahom);
+  List<XCell> pad(List<XCell> r) => [...r, for (var i = r.length; i < cols; i++) const XCell(null, XStyle.normal)];
+  return [
+    pad([]),
+    pad([const XCell('إجمالي لنا', XStyle.sumLabel), XCell(lana, XStyle.sumGreenNum)]),
+    pad([const XCell('إجمالي لهم', XStyle.sumLabel), XCell(lahom, XStyle.sumRedNum)]),
+    pad([
+      XCell(net.label, net.lana == null ? XStyle.sumNeutral : (net.lana! ? XStyle.sumGreenText : XStyle.sumRedText)),
+      net.lana == null ? const XCell(0, XStyle.sumLabel) : XCell((lana - lahom).abs(), net.lana! ? XStyle.sumGreenNum : XStyle.sumRedNum),
+    ]),
+  ];
+}
+
+// ---------- clients ----------
+
+String _clientStatus(Client c) => c.isSold ? 'مباع' : (c.cardBooked ? 'تم الحجز' : 'انتظار');
+
+Future<void> exportClientsExcel(List<Client> clients) async {
+  final cols = _clientColumns.length;
+  final statusCol = _clientColumns.keys.toList().indexOf('حالة البطاقة');
+  final rows = <List<XCell>>[
+    _xlsxTitle('قائمة العملاء — إدارة بطاقاتك', cols),
+    _xlsxNote('تاريخ التصدير: ${_today()} · عدد العملاء: ${clients.length}', cols),
+    [for (final h in _clientColumns.keys) XCell(h, XStyle.header)],
+    for (final c in clients)
+      [
+        for (final e in _clientColumns.entries)
+          if (e.key == 'حالة البطاقة')
+            XCell(_clientStatus(c), c.isSold ? XStyle.redTag : (c.cardBooked ? XStyle.greenTag : XStyle.amberTag))
+          else if (e.key == 'المبلغ' && double.tryParse(c.amount) != null)
+            XCell(double.parse(c.amount), XStyle.plainNum)
+          else
+            XCell(e.value(c)),
+      ],
+  ];
+  assert(statusCol >= 0);
+  final widths = [for (final h in _clientColumns.keys) h == 'الاسم' || h == 'IBAN' || h == 'ملاحظات' ? 24.0 : 15.0];
+  await _shareXlsx('clients_export.xlsx', 'العملاء', rows, widths, 'قائمة العملاء');
 }
 
 Future<void> exportClientsPdf(List<Client> clients) async {
   final font = await _loadArabicFont();
   final doc = pw.Document();
-  // The pdf package's Table lays columns out left-to-right regardless of
-  // text direction (it has no RTL column-reordering support at all), so to
-  // read correctly in Arabic (first column on the right) the array itself
-  // has to be reversed — written here in natural RTL reading order, then
-  // physically reversed right before handing it to the table.
-  final headersRtl = ['الاسم', 'المصرف', 'الهاتف', 'الرقم الوطني', 'الحالة', 'المبلغ', 'بيعت إلى'];
-  final headers = headersRtl.reversed.toList();
-  final rows = clients
-      .map((c) => [
-            c.name,
-            c.bankLabel,
-            c.phone1,
-            c.nationalId,
-            c.isSold ? 'مباع' : (c.cardBooked ? 'تم الحجز' : 'انتظار'),
-            '${c.amountValue.toStringAsFixed(0)} ${c.currency}',
-            c.isSold && c.soldTo.isNotEmpty ? c.soldTo : '—',
-          ].reversed.toList())
-      .toList();
-
+  final cells = [
+    for (final c in clients)
+      [
+        c.name,
+        c.bankLabel,
+        c.phone1,
+        c.nationalId,
+        _clientStatus(c),
+        '${c.amountValue.toStringAsFixed(0)} ${c.currency}',
+        c.isSold && c.soldTo.isNotEmpty ? c.soldTo : '—',
+      ],
+  ];
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(28),
       textDirection: pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: font, bold: font),
-      header: (ctx) => pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 12),
-        child: pw.Text('قائمة العملاء — إدارة بطاقاتك', style: const pw.TextStyle(fontSize: 18), textAlign: pw.TextAlign.right),
-      ),
+      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('قائمة العملاء', subtitle: 'عدد العملاء: ${clients.length}') : pw.SizedBox(),
+      footer: (ctx) => pw.Align(alignment: pw.Alignment.center, child: pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: _muted))),
       build: (ctx) => [
-        pw.TableHelper.fromTextArray(
-          headers: headers,
-          data: rows,
-          tableDirection: pw.TextDirection.rtl,
-          headerStyle: const pw.TextStyle(fontSize: 11),
-          cellStyle: const pw.TextStyle(fontSize: 10),
-          cellAlignment: pw.Alignment.centerRight,
-          headerAlignment: pw.Alignment.center,
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+        _pdfTable(
+          headers: const ['الاسم', 'المصرف', 'الهاتف', 'الرقم الوطني', 'الحالة', 'المبلغ', 'بيعت إلى'],
+          cells: cells,
+          flex: const [2.2, 1.6, 1.4, 1.6, 1.1, 1.2, 1.6],
+          emphasis: 4,
+          rowBg: [for (final c in clients) c.isSold ? _redBg : (c.cardBooked ? _greenBg : _amberBg)],
+          rowFg: [for (final c in clients) c.isSold ? _redText : (c.cardBooked ? _greenText : _amberText)],
+          numeric: const {5},
         ),
       ],
     ),
   );
-
-  final file = await exportBytes('clients_export.pdf', await doc.save(), 'application/pdf');
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'قائمة العملاء'));
+  await _sharePdf(doc, 'clients_export.pdf', 'قائمة العملاء');
 }
 
-Future<void> exportAllLedgerCsv(List<LedgerPerson> people, List<LedgerEntry> entries) async {
-  final names = {for (final p in people) p.id: p.name};
-  final sorted = [...entries]..sort((a, b) {
-      final byName = (names[a.personId] ?? '').compareTo(names[b.personId] ?? '');
-      return byName != 0 ? byName : b.date.compareTo(a.date);
-    });
-  final header = ['الاسم', 'التاريخ', 'النوع', 'المبلغ', 'السبب'].map(_csvEscape).join(',');
-  final rows = sorted
-      .map((e) => [
-            _csvEscape(names[e.personId] ?? '—'),
-            _csvEscape(_fmtDate(e.date)),
-            _csvEscape(e.type == LedgerEntryType.lana ? 'لنا' : 'لهم'),
-            _csvEscape(e.amount.toStringAsFixed(2)),
-            _csvEscape(e.reason),
-          ].join(','))
-      .join('\r\n');
-  final csv = '﻿$header\r\n$rows';
-  final file = await exportText('expenses_export.csv', csv, 'text/csv');
+// ---------- ledger (expenses) ----------
+
+List<LedgerEntry> _sortedByName(List<LedgerEntry> entries, Map<String?, String> names) => [...entries]..sort((a, b) {
+    final byName = (names[a.personId] ?? '').compareTo(names[b.personId] ?? '');
+    return byName != 0 ? byName : b.date.compareTo(a.date);
+  });
+
+({double lana, double lahom}) _totals(List<LedgerEntry> entries) => (
+      lana: entries.where((e) => e.type == LedgerEntryType.lana).fold<double>(0, (s, e) => s + e.amount),
+      lahom: entries.where((e) => e.type == LedgerEntryType.lahom).fold<double>(0, (s, e) => s + e.amount),
+    );
+
+List<XCell> _xlsxEntryRow(LedgerEntry e, {String? name}) {
+  final lana = e.type == LedgerEntryType.lana;
+  final row = lana ? XStyle.greenRow : XStyle.redRow;
+  return [
+    if (name != null) XCell(name, row),
+    XCell(_fmtDate(e.date), row),
+    XCell(lana ? 'لنا' : 'لهم', lana ? XStyle.greenTag : XStyle.redTag),
+    XCell(e.amount, lana ? XStyle.greenNum : XStyle.redNum),
+    XCell(e.reason, row),
+  ];
+}
+
+Future<void> exportAllLedgerExcel(List<LedgerPerson> people, List<LedgerEntry> entries) async {
+  final file = await exportBytes('expenses_export.xlsx', allLedgerXlsxBytes(people, entries), _xlsxMime);
   await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
+}
+
+/// The colourful Excel file for all transactions (built, not shared).
+Uint8List allLedgerXlsxBytes(List<LedgerPerson> people, List<LedgerEntry> entries) {
+  final names = {for (final p in people) p.id: p.name};
+  final sorted = _sortedByName(entries, names);
+  final t = _totals(entries);
+  final rows = <List<XCell>>[
+    _xlsxTitle('المصروفات — جميع المعاملات', 5),
+    _xlsxNote('تاريخ التصدير: ${_today()} · عدد المعاملات: ${entries.length}', 5),
+    [for (final h in ['الاسم', 'التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب']) XCell(h, XStyle.header)],
+    for (final e in sorted) _xlsxEntryRow(e, name: names[e.personId] ?? '—'),
+    ..._xlsxSummary(t.lana, t.lahom, 5),
+  ];
+  return buildXlsx(sheetName: 'المصروفات', rows: rows, widths: const [20, 13, 9, 16, 34]);
 }
 
 Future<void> exportAllLedgerPdf(List<LedgerPerson> people, List<LedgerEntry> entries) async {
-  final font = await _loadArabicFont();
-  final names = {for (final p in people) p.id: p.name};
-  final sorted = [...entries]..sort((a, b) {
-      final byName = (names[a.personId] ?? '').compareTo(names[b.personId] ?? '');
-      return byName != 0 ? byName : b.date.compareTo(a.date);
-    });
-
-  final totalLana = entries.where((e) => e.type == LedgerEntryType.lana).fold<double>(0, (s, e) => s + e.amount);
-  final totalLahom = entries.where((e) => e.type == LedgerEntryType.lahom).fold<double>(0, (s, e) => s + e.amount);
-
-  final doc = pw.Document();
-  final headersRtl = ['الاسم', 'التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'];
-  final headers = headersRtl.reversed.toList();
-  final rows = sorted
-      .map((e) => [
-            names[e.personId] ?? '—',
-            _fmtDate(e.date),
-            e.type == LedgerEntryType.lana ? 'لنا' : 'لهم',
-            e.amount.toStringAsFixed(2),
-            e.reason,
-          ].reversed.toList())
-      .toList();
-
-  doc.addPage(
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      textDirection: pw.TextDirection.rtl,
-      theme: pw.ThemeData.withFont(base: font, bold: font),
-      header: (ctx) => pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 12),
-        child: pw.Text('المصروفات — جميع المعاملات', style: const pw.TextStyle(fontSize: 18), textAlign: pw.TextAlign.right),
-      ),
-      build: (ctx) => [
-        pw.TableHelper.fromTextArray(
-          headers: headers,
-          data: rows,
-          tableDirection: pw.TextDirection.rtl,
-          headerStyle: const pw.TextStyle(fontSize: 11),
-          cellStyle: const pw.TextStyle(fontSize: 10),
-          cellAlignment: pw.Alignment.centerRight,
-          headerAlignment: pw.Alignment.center,
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
-        ),
-        pw.SizedBox(height: 20),
-        pw.Container(
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8))),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text('إجمالي لنا: ${totalLana.toStringAsFixed(2)} د.ل', style: const pw.TextStyle(fontSize: 12)),
-              pw.SizedBox(height: 4),
-              pw.Text('إجمالي لهم: ${totalLahom.toStringAsFixed(2)} د.ل', style: const pw.TextStyle(fontSize: 12)),
-              pw.SizedBox(height: 4),
-              pw.Text('الصافي: ${(totalLana - totalLahom).toStringAsFixed(2)} د.ل', style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
-  final file = await exportBytes('expenses_export.pdf', await doc.save(), 'application/pdf');
+  final file = await exportBytes('expenses_export.pdf', await allLedgerPdfBytes(people, entries), 'application/pdf');
   await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
 }
 
-Future<void> exportLedgerCsv(LedgerPerson person, List<LedgerEntry> entries) async {
-  final header = ['التاريخ', 'النوع', 'المبلغ', 'السبب'].map(_csvEscape).join(',');
-  final rows = entries
-      .map((e) => [
-            _csvEscape(_fmtDate(e.date)),
-            _csvEscape(e.type == LedgerEntryType.lana ? 'لنا' : 'لهم'),
-            _csvEscape(e.amount.toStringAsFixed(2)),
-            _csvEscape(e.reason),
-          ].join(','))
-      .join('\r\n');
-  final csv = '﻿$header\r\n$rows';
+/// The formatted PDF for all transactions (built, not shared).
+Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry> entries) async {
+  final font = await _loadArabicFont();
+  final names = {for (final p in people) p.id: p.name};
+  final sorted = _sortedByName(entries, names);
+  final t = _totals(entries);
+  final doc = pw.Document();
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
+      textDirection: pw.TextDirection.rtl,
+      theme: pw.ThemeData.withFont(base: font, bold: font),
+      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('المصروفات — جميع المعاملات', subtitle: 'عدد المعاملات: ${entries.length}') : pw.SizedBox(),
+      footer: (ctx) => pw.Align(alignment: pw.Alignment.center, child: pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: _muted))),
+      build: (ctx) => [
+        _pdfTable(
+          headers: const ['الاسم', 'التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'],
+          cells: [for (final e in sorted) [names[e.personId] ?? '—', _fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
+          flex: const [1.6, 1.3, 0.8, 1.4, 2.6],
+          emphasis: 2,
+          rowBg: [for (final e in sorted) e.type == LedgerEntryType.lana ? _greenBg : _redBg],
+          rowFg: [for (final e in sorted) e.type == LedgerEntryType.lana ? _greenText : _redText],
+          numeric: const {1, 3},
+        ),
+        _pdfSummary(t.lana, t.lahom),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+Future<void> exportLedgerExcel(LedgerPerson person, List<LedgerEntry> entries) async {
+  final t = _totals(entries);
+  final rows = <List<XCell>>[
+    _xlsxTitle('كشف حساب — ${person.name}', 4),
+    _xlsxNote('تاريخ التصدير: ${_today()} · عدد المعاملات: ${entries.length}', 4),
+    [for (final h in ['التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب']) XCell(h, XStyle.header)],
+    for (final e in entries) _xlsxEntryRow(e),
+    ..._xlsxSummary(t.lana, t.lahom, 4),
+  ];
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  final file = await exportText('ledger_$safeName.csv', csv, 'text/csv');
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'كشف حساب - ${person.name}'));
+  await _shareXlsx('ledger_$safeName.xlsx', 'كشف حساب', rows, const [16, 9, 16, 36], 'كشف حساب - ${person.name}');
 }
 
 Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, double balance) async {
   final font = await _loadArabicFont();
+  final t = _totals(entries);
   final doc = pw.Document();
-  final isZero = balance.abs() < 0.005;
-  final balanceLabel = isZero ? 'الحساب متصافٍ' : (balance > 0 ? 'لنا عنده' : 'له عندنا');
-
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
       textDirection: pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: font, bold: font),
+      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('كشف حساب', subtitle: person.name) : pw.SizedBox(),
+      footer: (ctx) => pw.Align(alignment: pw.Alignment.center, child: pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: _muted))),
       build: (ctx) => [
-        pw.Text('كشف حساب', style: const pw.TextStyle(fontSize: 22), textAlign: pw.TextAlign.right),
-        pw.SizedBox(height: 4),
-        pw.Text(person.name, style: const pw.TextStyle(fontSize: 16), textAlign: pw.TextAlign.right),
-        pw.SizedBox(height: 16),
-        pw.TableHelper.fromTextArray(
-          // Reversed for the same reason as the clients table — see the
-          // comment in exportClientsPdf.
-          headers: ['التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'].reversed.toList(),
-          data: entries
-              .map((e) => [_fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', e.amount.toStringAsFixed(2), e.reason].reversed.toList())
-              .toList(),
-          tableDirection: pw.TextDirection.rtl,
-          headerStyle: const pw.TextStyle(fontSize: 11),
-          cellStyle: const pw.TextStyle(fontSize: 10),
-          cellAlignment: pw.Alignment.centerRight,
-          headerAlignment: pw.Alignment.center,
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+        _pdfTable(
+          headers: const ['التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'],
+          cells: [for (final e in entries) [_fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
+          flex: const [1.3, 0.8, 1.4, 3],
+          emphasis: 1,
+          rowBg: [for (final e in entries) e.type == LedgerEntryType.lana ? _greenBg : _redBg],
+          rowFg: [for (final e in entries) e.type == LedgerEntryType.lana ? _greenText : _redText],
+          numeric: const {0, 2},
         ),
-        pw.SizedBox(height: 20),
-        pw.Container(
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8))),
-          child: pw.Text('$balanceLabel: ${balance.abs().toStringAsFixed(2)} د.ل', style: const pw.TextStyle(fontSize: 14)),
-        ),
+        _pdfSummary(t.lana, t.lahom),
       ],
     ),
   );
-
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  final file = await exportBytes('ledger_$safeName.pdf', await doc.save(), 'application/pdf');
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'كشف حساب - ${person.name}'));
+  await _sharePdf(doc, 'ledger_$safeName.pdf', 'كشف حساب - ${person.name}');
 }

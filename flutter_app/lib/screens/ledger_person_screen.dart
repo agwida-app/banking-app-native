@@ -250,7 +250,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
     if (!mounted) return;
     final colors = context.read<ThemeController>().colors;
     final choice = await showExportPicker(context, colors);
-    if (choice == 'csv') await exportLedgerCsv(widget.person, entries);
+    if (choice == 'xlsx') await exportLedgerExcel(widget.person, entries);
     if (choice == 'pdf') await exportLedgerPdf(widget.person, entries, balance);
   }
 
