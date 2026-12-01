@@ -3,11 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/ledger.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
+import '../widgets/currency_switch.dart';
 import 'ledger_person_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -19,13 +21,65 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
+  static const _curKey = 'expenses_currency';
   String search = '';
   bool _animateRows = true;
+  LedgerCurrency cur = LedgerCurrency.lyd;
 
   @override
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 900), () => _animateRows = false);
+    SharedPreferences.getInstance().then((p) {
+      if (mounted && p.getString(_curKey) == 'usd') setState(() => cur = LedgerCurrency.usd);
+    }).catchError((_) {});
+  }
+
+  void _setCurrency(LedgerCurrency c) {
+    setState(() => cur = c);
+    SharedPreferences.getInstance().then((p) => p.setString(_curKey, c.code)).catchError((_) => false);
+  }
+
+  /// Totals of the selected currency: لنا, لهم and who the net is for.
+  Widget _summary(AppColors colors, List<LedgerEntry> entries) {
+    double lana = 0, lahom = 0;
+    for (final e in entries) {
+      if (e.type == LedgerEntryType.lana) {
+        lana += e.amount;
+      } else {
+        lahom += e.amount;
+      }
+    }
+    final net = lana - lahom;
+    final zero = net.abs() < 0.005;
+    const green = Color(0xFF1E8E4E), red = Color(0xFFC0392B);
+    final netColor = zero ? colors.textMuted : (net > 0 ? green : red);
+    Widget cell(String label, double v, Color color, {bool strong = false}) => Expanded(
+          child: Column(
+            children: [
+              Text(label, style: TextStyle(color: strong ? color : colors.textMuted, fontSize: 11, fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(cur.amount(v.toStringAsFixed(0)), style: TextStyle(color: color, fontSize: strong ? 15 : 13.5, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+      decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(13), border: Border.all(color: colors.borderSoft)),
+      child: Row(
+        children: [
+          cell('إجمالي لنا', lana, green),
+          Container(width: 1, height: 30, color: colors.borderSoft),
+          cell('إجمالي لهم', lahom, red),
+          Container(width: 1, height: 30, color: colors.borderSoft),
+          cell(zero ? 'متصافي' : (net > 0 ? 'الصافي لنا' : 'الصافي لهم'), net.abs(), netColor, strong: true),
+        ],
+      ),
+    );
   }
 
   void _addPerson() {
@@ -122,8 +176,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   Future<void> _export(List<LedgerPerson> people, List<LedgerEntry> entries) async {
     final colors = context.read<ThemeController>().colors;
     final choice = await showExportPicker(context, colors);
-    if (choice == 'xlsx') await exportAllLedgerExcel(people, entries);
-    if (choice == 'pdf') await exportAllLedgerPdf(people, entries);
+    if (choice == 'xlsx') await exportAllLedgerExcel(people, entries, cur);
+    if (choice == 'pdf') await exportAllLedgerPdf(people, entries, cur);
   }
 
   Widget _exportButton(AppColors colors, List<LedgerPerson> people, List<LedgerEntry> entries) {
@@ -132,7 +186,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       child: OutlinedButton.icon(
         onPressed: entries.isEmpty ? null : () => _export(people, entries),
         icon: Icon(Icons.ios_share_outlined, size: 16, color: colors.gold),
-        label: Text('تصدير ومشاركة كل المعاملات', style: TextStyle(color: colors.gold, fontSize: 13)),
+        label: Text('تصدير ومشاركة معاملات ${cur.label}', style: TextStyle(color: colors.gold, fontSize: 13)),
       ),
     );
   }
@@ -200,7 +254,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('ledgerEntries').where('uid', isEqualTo: user.uid).snapshots(includeMetadataChanges: true),
           builder: (context, entriesSnap) {
-            final allEntries = (entriesSnap.data?.docs ?? []).map((d) => LedgerEntry.fromDoc(d.id, d.data())).toList();
+            final allEntries = (entriesSnap.data?.docs ?? [])
+                .map((d) => LedgerEntry.fromDoc(d.id, d.data()))
+                .where((e) => e.currency == cur)
+                .toList();
 
             // One pass over all entries instead of one pass per person row.
             final balances = <String, double>{};
@@ -216,6 +273,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               children: [
                 OfflineBanner(isOffline: isOffline),
                 _header(colors),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: CurrencySwitch(value: cur, onChanged: _setCurrency, colors: colors),
+                ),
+                if (people.isNotEmpty) _summary(colors, allEntries),
                 if (people.isNotEmpty) _exportButton(colors, people, allEntries),
                 if (people.isNotEmpty)
                   Padding(
@@ -286,7 +348,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(13),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LedgerPersonScreen(person: p))),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LedgerPersonScreen(person: p, currency: cur))),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Row(
@@ -303,7 +365,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('${balance.abs().toStringAsFixed(0)} د.ل', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                    Text(cur.amount(balance.abs().toStringAsFixed(0)), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12.5)),
                     Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w600)),
                   ],
                 ),

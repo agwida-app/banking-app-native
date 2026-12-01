@@ -169,7 +169,7 @@ pw.Widget _pdfTable({
   );
 }
 
-pw.Widget _pdfSummary(double lana, double lahom) {
+pw.Widget _pdfSummary(double lana, double lahom, [LedgerCurrency cur = LedgerCurrency.lyd]) {
   final net = _net(lana, lahom);
   final netColor = net.lana == null ? _navy : (net.lana! ? _greenText : _redText);
   final netBg = net.lana == null ? _sumBg : (net.lana! ? _greenBg : _redBg);
@@ -177,7 +177,7 @@ pw.Widget _pdfSummary(double lana, double lahom) {
         padding: const pw.EdgeInsets.symmetric(vertical: 3),
         child: pw.Row(children: [
           pw.Expanded(child: pw.Text(label, style: const pw.TextStyle(fontSize: 12, color: _ink))),
-          pw.Text('${_m(v)} د.ل', style: pw.TextStyle(fontSize: 12, color: color, fontWeight: pw.FontWeight.bold)),
+          pw.Text(cur.amount(_m(v)), style: pw.TextStyle(fontSize: 12, color: color, fontWeight: pw.FontWeight.bold)),
         ]),
       );
   return pw.Container(
@@ -198,7 +198,7 @@ pw.Widget _pdfSummary(double lana, double lahom) {
         child: pw.Row(children: [
           pw.Expanded(child: pw.Text(net.label, style: pw.TextStyle(fontSize: 14, color: netColor, fontWeight: pw.FontWeight.bold))),
           if (net.lana != null)
-            pw.Text('${_m((lana - lahom).abs())} د.ل', style: pw.TextStyle(fontSize: 15, color: netColor, fontWeight: pw.FontWeight.bold)),
+            pw.Text(cur.amount(_m((lana - lahom).abs())), style: pw.TextStyle(fontSize: 15, color: netColor, fontWeight: pw.FontWeight.bold)),
         ]),
       ),
     ]),
@@ -219,15 +219,15 @@ Future<void> _shareXlsx(String fileName, String sheet, List<List<XCell>> rows, L
 List<XCell> _xlsxTitle(String t, int cols) => [XCell(t, XStyle.title), for (var i = 1; i < cols; i++) const XCell(null, XStyle.normal)];
 List<XCell> _xlsxNote(String t, int cols) => [XCell(t, XStyle.muted), for (var i = 1; i < cols; i++) const XCell(null, XStyle.normal)];
 
-List<List<XCell>> _xlsxSummary(double lana, double lahom, int cols) {
+List<List<XCell>> _xlsxSummary(double lana, double lahom, int cols, [LedgerCurrency cur = LedgerCurrency.lyd]) {
   final net = _net(lana, lahom);
   List<XCell> pad(List<XCell> r) => [...r, for (var i = r.length; i < cols; i++) const XCell(null, XStyle.normal)];
   return [
     pad([]),
-    pad([const XCell('إجمالي لنا', XStyle.sumLabel), XCell(lana, XStyle.sumGreenNum)]),
-    pad([const XCell('إجمالي لهم', XStyle.sumLabel), XCell(lahom, XStyle.sumRedNum)]),
+    pad([XCell('إجمالي لنا (${cur.symbol})', XStyle.sumLabel), XCell(lana, XStyle.sumGreenNum)]),
+    pad([XCell('إجمالي لهم (${cur.symbol})', XStyle.sumLabel), XCell(lahom, XStyle.sumRedNum)]),
     pad([
-      XCell(net.label, net.lana == null ? XStyle.sumNeutral : (net.lana! ? XStyle.sumGreenText : XStyle.sumRedText)),
+      XCell(net.lana == null ? net.label : '${net.label} (${cur.symbol})', net.lana == null ? XStyle.sumNeutral : (net.lana! ? XStyle.sumGreenText : XStyle.sumRedText)),
       net.lana == null ? const XCell(0, XStyle.sumLabel) : XCell((lana - lahom).abs(), net.lana! ? XStyle.sumGreenNum : XStyle.sumRedNum),
     ]),
   ];
@@ -323,33 +323,33 @@ List<XCell> _xlsxEntryRow(LedgerEntry e, {String? name}) {
   ];
 }
 
-Future<void> exportAllLedgerExcel(List<LedgerPerson> people, List<LedgerEntry> entries) async {
-  final file = await exportBytes('expenses_export.xlsx', allLedgerXlsxBytes(people, entries), _xlsxMime);
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
+Future<void> exportAllLedgerExcel(List<LedgerPerson> people, List<LedgerEntry> entries, [LedgerCurrency cur = LedgerCurrency.lyd]) async {
+  final file = await exportBytes('expenses_${cur.code}.xlsx', allLedgerXlsxBytes(people, entries, cur), _xlsxMime);
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — ${cur.label}'));
 }
 
 /// The colourful Excel file for all transactions (built, not shared).
-Uint8List allLedgerXlsxBytes(List<LedgerPerson> people, List<LedgerEntry> entries) {
+Uint8List allLedgerXlsxBytes(List<LedgerPerson> people, List<LedgerEntry> entries, [LedgerCurrency cur = LedgerCurrency.lyd]) {
   final names = {for (final p in people) p.id: p.name};
   final sorted = _sortedByName(entries, names);
   final t = _totals(entries);
   final rows = <List<XCell>>[
-    _xlsxTitle('المصروفات — جميع المعاملات', 5),
+    _xlsxTitle('المصروفات — ${cur.label}', 5),
     _xlsxNote('تاريخ التصدير: ${_today()} · عدد المعاملات: ${entries.length}', 5),
-    [for (final h in ['الاسم', 'التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب']) XCell(h, XStyle.header)],
+    [for (final h in ['الاسم', 'التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب']) XCell(h, XStyle.header)],
     for (final e in sorted) _xlsxEntryRow(e, name: names[e.personId] ?? '—'),
-    ..._xlsxSummary(t.lana, t.lahom, 5),
+    ..._xlsxSummary(t.lana, t.lahom, 5, cur),
   ];
   return buildXlsx(sheetName: 'المصروفات', rows: rows, widths: const [20, 13, 9, 16, 34]);
 }
 
-Future<void> exportAllLedgerPdf(List<LedgerPerson> people, List<LedgerEntry> entries) async {
-  final file = await exportBytes('expenses_export.pdf', await allLedgerPdfBytes(people, entries), 'application/pdf');
-  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — جميع المعاملات'));
+Future<void> exportAllLedgerPdf(List<LedgerPerson> people, List<LedgerEntry> entries, [LedgerCurrency cur = LedgerCurrency.lyd]) async {
+  final file = await exportBytes('expenses_${cur.code}.pdf', await allLedgerPdfBytes(people, entries, cur), 'application/pdf');
+  await SharePlus.instance.share(ShareParams(files: [file], subject: 'المصروفات — ${cur.label}'));
 }
 
 /// The formatted PDF for all transactions (built, not shared).
-Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry> entries) async {
+Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry> entries, [LedgerCurrency cur = LedgerCurrency.lyd]) async {
   final font = await _loadArabicFont();
   final names = {for (final p in people) p.id: p.name};
   final sorted = _sortedByName(entries, names);
@@ -361,11 +361,11 @@ Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry>
       margin: const pw.EdgeInsets.all(28),
       textDirection: pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: font, bold: font),
-      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('المصروفات — جميع المعاملات', subtitle: 'عدد المعاملات: ${entries.length}') : pw.SizedBox(),
+      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('المصروفات — ${cur.label}', subtitle: 'عدد المعاملات: ${entries.length}') : pw.SizedBox(),
       footer: (ctx) => pw.Align(alignment: pw.Alignment.center, child: pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: _muted))),
       build: (ctx) => [
         _pdfTable(
-          headers: const ['الاسم', 'التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'],
+          headers: ['الاسم', 'التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب'],
           cells: [for (final e in sorted) [names[e.personId] ?? '—', _fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
           flex: const [1.6, 1.3, 0.8, 1.4, 2.6],
           emphasis: 2,
@@ -373,27 +373,27 @@ Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry>
           rowFg: [for (final e in sorted) e.type == LedgerEntryType.lana ? _greenText : _redText],
           numeric: const {1, 3},
         ),
-        _pdfSummary(t.lana, t.lahom),
+        _pdfSummary(t.lana, t.lahom, cur),
       ],
     ),
   );
   return doc.save();
 }
 
-Future<void> exportLedgerExcel(LedgerPerson person, List<LedgerEntry> entries) async {
+Future<void> exportLedgerExcel(LedgerPerson person, List<LedgerEntry> entries, [LedgerCurrency cur = LedgerCurrency.lyd]) async {
   final t = _totals(entries);
   final rows = <List<XCell>>[
-    _xlsxTitle('كشف حساب — ${person.name}', 4),
+    _xlsxTitle('كشف حساب — ${person.name} (${cur.label})', 4),
     _xlsxNote('تاريخ التصدير: ${_today()} · عدد المعاملات: ${entries.length}', 4),
-    [for (final h in ['التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب']) XCell(h, XStyle.header)],
+    [for (final h in ['التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب']) XCell(h, XStyle.header)],
     for (final e in entries) _xlsxEntryRow(e),
-    ..._xlsxSummary(t.lana, t.lahom, 4),
+    ..._xlsxSummary(t.lana, t.lahom, 4, cur),
   ];
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  await _shareXlsx('ledger_$safeName.xlsx', 'كشف حساب', rows, const [16, 9, 16, 36], 'كشف حساب - ${person.name}');
+  await _shareXlsx('ledger_${safeName}_${cur.code}.xlsx', 'كشف حساب', rows, const [16, 9, 16, 36], 'كشف حساب - ${person.name}');
 }
 
-Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, double balance) async {
+Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, double balance, [LedgerCurrency cur = LedgerCurrency.lyd]) async {
   final font = await _loadArabicFont();
   final t = _totals(entries);
   final doc = pw.Document();
@@ -403,11 +403,11 @@ Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, dou
       margin: const pw.EdgeInsets.all(28),
       textDirection: pw.TextDirection.rtl,
       theme: pw.ThemeData.withFont(base: font, bold: font),
-      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('كشف حساب', subtitle: person.name) : pw.SizedBox(),
+      header: (ctx) => ctx.pageNumber == 1 ? _pdfHeader('كشف حساب — ${cur.label}', subtitle: person.name) : pw.SizedBox(),
       footer: (ctx) => pw.Align(alignment: pw.Alignment.center, child: pw.Text('${ctx.pageNumber} / ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 9, color: _muted))),
       build: (ctx) => [
         _pdfTable(
-          headers: const ['التاريخ', 'النوع', 'المبلغ (د.ل)', 'السبب'],
+          headers: ['التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب'],
           cells: [for (final e in entries) [_fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
           flex: const [1.3, 0.8, 1.4, 3],
           emphasis: 1,
@@ -415,10 +415,10 @@ Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, dou
           rowFg: [for (final e in entries) e.type == LedgerEntryType.lana ? _greenText : _redText],
           numeric: const {0, 2},
         ),
-        _pdfSummary(t.lana, t.lahom),
+        _pdfSummary(t.lana, t.lahom, cur),
       ],
     ),
   );
   final safeName = person.name.replaceAll(RegExp(r'[\\/]'), '_');
-  await _sharePdf(doc, 'ledger_$safeName.pdf', 'كشف حساب - ${person.name}');
+  await _sharePdf(doc, 'ledger_${safeName}_${cur.code}.pdf', 'كشف حساب - ${person.name}');
 }

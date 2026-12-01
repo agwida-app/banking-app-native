@@ -8,6 +8,7 @@ import '../models/ledger.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
+import '../widgets/currency_switch.dart';
 
 const _arMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 String _fmtDateHuman(DateTime d) => '${d.day} ${_arMonths[d.month - 1]}';
@@ -15,7 +16,9 @@ String _fmtDate(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-
 
 class LedgerPersonScreen extends StatefulWidget {
   final LedgerPerson person;
-  const LedgerPersonScreen({super.key, required this.person});
+  /// Which section the person was opened from (dinars or dollars).
+  final LedgerCurrency currency;
+  const LedgerPersonScreen({super.key, required this.person, this.currency = LedgerCurrency.lyd});
 
   @override
   State<LedgerPersonScreen> createState() => _LedgerPersonScreenState();
@@ -23,6 +26,7 @@ class LedgerPersonScreen extends StatefulWidget {
 
 class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
   bool _animateRows = true;
+  late LedgerCurrency cur = widget.currency;
 
   @override
   void initState() {
@@ -36,6 +40,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
     final reasonCtrl = TextEditingController(text: existing?.reason);
     var type = existing?.type ?? LedgerEntryType.lana;
     var date = existing?.date ?? DateTime.now();
+    final entryCur = existing?.currency ?? cur;
     String? err;
 
     showModalBottomSheet(
@@ -89,7 +94,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                 ),
                 const SizedBox(height: 14),
                 ThemedField(
-                  label: 'المبلغ (د.ل) *',
+                  label: 'المبلغ (${entryCur.symbol}) *',
                   controller: amountCtrl,
                   colors: colors,
                   hint: '0.00',
@@ -132,6 +137,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                       amount: amount,
                       reason: reasonCtrl.text.trim(),
                       date: date,
+                      currency: entryCur,
                     ).toMap();
                     final col = FirebaseFirestore.instance.collection('ledgerEntries');
                     // Fire-and-forget: see the comment on the same pattern in
@@ -238,10 +244,11 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
         .where('uid', isEqualTo: user.uid)
         .where('personId', isEqualTo: widget.person.id)
         .get();
-    final entries = snap.docs.map((d) => LedgerEntry.fromDoc(d.id, d.data())).toList()..sort((a, b) => b.date.compareTo(a.date));
+    final entries = snap.docs.map((d) => LedgerEntry.fromDoc(d.id, d.data())).where((e) => e.currency == cur).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
 
     if (entries.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا توجد معاملات للمشاركة')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('لا توجد معاملات ب${cur.label} للمشاركة')));
       return;
     }
 
@@ -250,8 +257,8 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
     if (!mounted) return;
     final colors = context.read<ThemeController>().colors;
     final choice = await showExportPicker(context, colors);
-    if (choice == 'xlsx') await exportLedgerExcel(widget.person, entries);
-    if (choice == 'pdf') await exportLedgerPdf(widget.person, entries, balance);
+    if (choice == 'xlsx') await exportLedgerExcel(widget.person, entries, cur);
+    if (choice == 'pdf') await exportLedgerPdf(widget.person, entries, balance, cur);
   }
 
   @override
@@ -285,7 +292,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
             .snapshots(includeMetadataChanges: true),
         builder: (context, snapshot) {
           final loading = snapshot.connectionState == ConnectionState.waiting;
-          final entries = (snapshot.data?.docs ?? []).map((d) => LedgerEntry.fromDoc(d.id, d.data())).toList()
+          final entries = (snapshot.data?.docs ?? []).map((d) => LedgerEntry.fromDoc(d.id, d.data())).where((e) => e.currency == cur).toList()
             ..sort((a, b) => b.date.compareTo(a.date));
           final balance = entries.fold<double>(0, (s, e) => s + (e.type == LedgerEntryType.lana ? e.amount : -e.amount));
           final isZero = balance.abs() < 0.005;
@@ -297,6 +304,10 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
             children: [
               Column(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: CurrencySwitch(value: cur, onChanged: (c) => setState(() => cur = c), colors: colors),
+                  ),
                   Container(
                     margin: const EdgeInsets.all(16),
                     padding: const EdgeInsets.all(20),
@@ -306,7 +317,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                       children: [
                         Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
-                        Text('${balance.abs().toStringAsFixed(2)} د.ل', style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w900)),
+                        Text(cur.amount(balance.abs().toStringAsFixed(2)), style: TextStyle(color: color, fontSize: 28, fontWeight: FontWeight.w900)),
                       ],
                     ),
                   ),
@@ -320,7 +331,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                                   children: [
                                     Icon(Icons.receipt_long_outlined, size: 34, color: colors.textMuted.withOpacity(0.6)),
                                     const SizedBox(height: 8),
-                                    Text('لا توجد معاملات بعد', style: TextStyle(color: colors.textMuted)),
+                                    Text('لا توجد معاملات ب${cur.label} بعد', style: TextStyle(color: colors.textMuted)),
                                   ],
                                 ),
                               )
@@ -393,7 +404,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(e.amount.toStringAsFixed(0), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14)),
+                Text(e.currency.amount(e.amount.toStringAsFixed(0)), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 14)),
                 const SizedBox(width: 2),
                 IconButton(
                   tooltip: 'حذف المعاملة',

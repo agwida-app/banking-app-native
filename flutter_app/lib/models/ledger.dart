@@ -2,6 +2,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum LedgerEntryType { lana, lahom } // لنا / لهم
 
+/// Each expenses entry is in dinars or dollars; the two are kept apart
+/// (separate balances, totals and exports), never mixed or converted.
+/// Entries saved before this existed have no currency field: dinars.
+enum LedgerCurrency { lyd, usd }
+
+extension LedgerCurrencyText on LedgerCurrency {
+  String get symbol => this == LedgerCurrency.usd ? r'$' : 'د.ل';
+  String get label => this == LedgerCurrency.usd ? 'الدولار' : 'الدينار';
+  String get code => this == LedgerCurrency.usd ? 'usd' : 'lyd';
+  /// "1,250 د.ل" / "1,250 $"
+  String amount(String number) => '$number $symbol';
+}
+
 class LedgerPerson {
   final String? id;
   final String name;
@@ -27,6 +40,7 @@ class LedgerEntry {
   final double amount;
   final String reason;
   final DateTime date;
+  final LedgerCurrency currency;
   final String? uid;
   final Timestamp? createdAt;
 
@@ -37,6 +51,7 @@ class LedgerEntry {
     required this.amount,
     required this.reason,
     required this.date,
+    this.currency = LedgerCurrency.lyd,
     this.uid,
     this.createdAt,
   });
@@ -58,6 +73,7 @@ class LedgerEntry {
       amount: (d['amount'] as num?)?.toDouble() ?? 0,
       reason: d['reason'] ?? '',
       date: date,
+      currency: d['currency'] == 'usd' ? LedgerCurrency.usd : LedgerCurrency.lyd,
       uid: d['uid'],
       createdAt: d['createdAt'],
     );
@@ -69,5 +85,6 @@ class LedgerEntry {
         'amount': amount,
         'reason': reason,
         'date': Timestamp.fromDate(date),
+        'currency': currency.code,
       };
 }
