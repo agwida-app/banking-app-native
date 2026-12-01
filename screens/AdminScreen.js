@@ -233,7 +233,7 @@ export default function AdminScreen({ navigation }) {
   };
 
   const copyWelcome = (sub) => {
-    const msg = `مرحباً 👋\n\nتم تفعيل اشتراكك في تطبيق إدارة بطاقاتك\n\n🔗 رابط التطبيق:\nhttps://banking-app-pink-six.vercel.app\n\n🔑 كود التفعيل:\n${sub.code || sub.id}\n\n📱 لتثبيت التطبيق:\nافتح الرابط ← زر المشاركة ← "إضافة إلى الشاشة الرئيسية"`;
+    const msg = `مرحباً 👋\n\nتم تفعيل اشتراكك في تطبيق إدارة بطاقاتك\n\n🔗 رابط التطبيق:\nhttps://bitaqatak.ly\n\n🔑 كود التفعيل:\n${sub.code || sub.id}\n\n📱 لتثبيت التطبيق:\nافتح الرابط ← زر المشاركة ← "إضافة إلى الشاشة الرئيسية"`;
     Clipboard.setString(msg);
     Alert.alert('✅ تم النسخ', 'تم نسخ رسالة الترحيب');
   };
