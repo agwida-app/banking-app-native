@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
 import '../widgets/currency_switch.dart';
+import '../widgets/responsive.dart';
 
 const _arMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 String _fmtDateHuman(DateTime d) => '${d.day} ${_arMonths[d.month - 1]}';
@@ -18,7 +19,12 @@ class LedgerPersonScreen extends StatefulWidget {
   final LedgerPerson person;
   /// Which section the person was opened from (dinars or dollars).
   final LedgerCurrency currency;
-  const LedgerPersonScreen({super.key, required this.person, this.currency = LedgerCurrency.lyd});
+  /// Computer layout: shown as the right-hand pane of the expenses screen
+  /// (no app bar; the currency follows the list's switch).
+  final bool embedded;
+  /// Embedded pane only: called after the person is deleted.
+  final VoidCallback? onClosed;
+  const LedgerPersonScreen({super.key, required this.person, this.currency = LedgerCurrency.lyd, this.embedded = false, this.onClosed});
 
   @override
   State<LedgerPersonScreen> createState() => _LedgerPersonScreenState();
@@ -229,7 +235,12 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
       batch.commit().catchError((err) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
       });
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      if (widget.embedded) {
+        widget.onClosed?.call();
+      } else {
+        Navigator.pop(context);
+      }
     } catch (err) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('تعذر الحذف، حاول مرة أخرى')));
     }
@@ -266,19 +277,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
     final colors = context.watch<ThemeController>().colors;
     final user = FirebaseAuth.instance.currentUser!;
 
-    return Scaffold(
-      backgroundColor: colors.bg,
-      appBar: AppBar(
-        backgroundColor: colors.primary,
-        foregroundColor: colors.onPrimary,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        title: Text(widget.person.name),
-        actions: [
-          IconButton(icon: const Icon(Icons.share_outlined), onPressed: _shareStatement),
-          IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFC0392B)), onPressed: _deletePerson),
-        ],
-      ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    final body = StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         // Not ordered server-side: two equality filters plus an orderBy on a
         // third field needs an explicit Firestore composite index, and
         // without it the query fails silently into an empty list here (no
@@ -304,10 +303,11 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
             children: [
               Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    child: CurrencySwitch(value: cur, onChanged: (c) => setState(() => cur = c), colors: colors),
-                  ),
+                  if (!widget.embedded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                      child: CurrencySwitch(value: cur, onChanged: (c) => setState(() => cur = c), colors: colors),
+                    ),
                   Container(
                     margin: const EdgeInsets.all(16),
                     padding: const EdgeInsets.all(20),
@@ -365,7 +365,60 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
             ],
           );
         },
+    );
+
+    if (widget.embedded) {
+      return ColoredBox(
+        color: colors.bg,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+              decoration: BoxDecoration(color: colors.card, border: Border(bottom: BorderSide(color: colors.borderSoft))),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: colors.goldSoft, borderRadius: BorderRadius.circular(11)),
+                    child: Text(widget.person.name.isNotEmpty ? widget.person.name[0] : '؟',
+                        style: TextStyle(color: colors.gold, fontWeight: FontWeight.w900, fontSize: 15)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.person.name, style: TextStyle(color: colors.text, fontWeight: FontWeight.w900, fontSize: 17)),
+                        Text('كشف حساب ب${cur.label}', style: TextStyle(color: colors.textMuted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(tooltip: 'تصدير ومشاركة', icon: Icon(Icons.share_outlined, color: colors.gold), onPressed: _shareStatement),
+                  IconButton(tooltip: 'حذف الشخص', icon: const Icon(Icons.delete_outline, color: Color(0xFFC0392B)), onPressed: _deletePerson),
+                ],
+              ),
+            ),
+            Expanded(child: ReadableWidth(maxWidth: 820, child: body)),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        title: Text(widget.person.name),
+        actions: [
+          IconButton(icon: const Icon(Icons.share_outlined), onPressed: _shareStatement),
+          IconButton(icon: const Icon(Icons.delete_outline, color: Color(0xFFC0392B)), onPressed: _deletePerson),
+        ],
       ),
+      body: ReadableWidth(child: body),
     );
   }
 

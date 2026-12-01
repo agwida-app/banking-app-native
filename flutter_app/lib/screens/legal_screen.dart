@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/responsive.dart';
 
 enum LegalKind { privacy, terms }
 
@@ -84,7 +85,7 @@ class LegalScreen extends StatelessWidget {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(isPrivacy ? 'سياسة الخصوصية' : 'شروط الاستخدام'),
       ),
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
         children: [
           Text('آخر تحديث: $legalUpdated', style: TextStyle(fontSize: 12, color: colors.textMuted)),
@@ -96,7 +97,7 @@ class LegalScreen extends StatelessWidget {
             const SizedBox(height: 18),
           ],
         ],
-      ),
+      )),
     );
   }
 }

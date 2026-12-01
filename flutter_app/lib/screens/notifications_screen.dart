@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/offer.dart';
 import '../services/push_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive.dart';
 import 'admin/admin_common.dart' show fmtDateTime;
 
 const _seenKey = 'notifications_seen_ms';
@@ -97,7 +98,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text('الإشعارات'),
       ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      body: ReadableWidth(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _query().snapshots(),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) return Center(child: CircularProgressIndicator(color: colors.gold));
@@ -148,7 +149,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             },
           );
         },
-      ),
+      )),
     );
   }
 }

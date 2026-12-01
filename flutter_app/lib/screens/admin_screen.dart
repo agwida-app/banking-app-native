@@ -16,6 +16,7 @@ import 'admin/offers_tab.dart';
 import 'admin/settings_tab.dart';
 import 'admin/stats_tab.dart';
 import '../services/app_config.dart';
+import '../widgets/responsive.dart';
 
 String _fmtDate(Timestamp? ts) {
   if (ts == null) return '—';
@@ -55,7 +56,7 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: ReadableWidth(maxWidth: 1100, child: Column(
         children: [
           SizedBox(
             height: 66,
@@ -92,7 +93,7 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

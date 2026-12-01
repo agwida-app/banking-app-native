@@ -11,6 +11,7 @@ import 'auth_screen.dart' show whatsappUrl;
 import 'legal_screen.dart';
 import '../services/user_service.dart' show isPhoneAccount, phoneAccountDomain;
 import 'phone_otp_screen.dart';
+import '../widgets/responsive.dart';
 import 'email_reset_screen.dart';
 import '../services/otp_api.dart';
 
@@ -310,10 +311,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _linkRow(AppColors colors,
-      {required IconData icon, required String label, required String? value, required String actionLabel, required VoidCallback onAction}) {
+      {required IconData icon,
+      required String label,
+      required String? value,
+      required String actionLabel,
+      required VoidCallback onAction}) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.inputBorder)),
+      decoration:
+          BoxDecoration(color: colors.inputBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: colors.inputBorder)),
       child: Row(
         children: [
           Icon(icon, size: 20, color: value == null ? colors.textMuted : colors.gold),
@@ -333,7 +339,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (value != null)
             Icon(Icons.verified_rounded, size: 18, color: kGreen)
           else
-            TextButton(onPressed: onAction, child: Text(actionLabel, style: TextStyle(color: colors.gold, fontSize: 12.5, fontWeight: FontWeight.w800))),
+            TextButton(
+                onPressed: onAction,
+                child: Text(actionLabel, style: TextStyle(color: colors.gold, fontSize: 12.5, fontWeight: FontWeight.w800))),
         ],
       ),
     );
@@ -355,7 +363,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ThemedField(label: 'البريد الإلكتروني', controller: emailCtrl, colors: colors, hint: 'example@mail.com', keyboardType: TextInputType.emailAddress),
+              ThemedField(
+                  label: 'البريد الإلكتروني',
+                  controller: emailCtrl,
+                  colors: colors,
+                  hint: 'example@mail.com',
+                  keyboardType: TextInputType.emailAddress),
               ThemedField(label: 'كلمة المرور الحالية', controller: passCtrl, colors: colors, hint: '••••••••', obscure: true),
               if (err.isNotEmpty) MessageBanner(text: err),
             ],
@@ -384,7 +397,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             context: context,
                             builder: (c) => AlertDialog(
                               title: const Text('تحقق من بريدك'),
-                              content: Text('أرسلنا رابط تأكيد إلى $email.\nافتحه لإتمام الربط، وبعدها سجّل الدخول من جديد ببريدك أو برقم هاتفك.'),
+                              content: Text(
+                                  'أرسلنا رابط تأكيد إلى $email.\nافتحه لإتمام الربط، وبعدها سجّل الدخول من جديد ببريدك أو برقم هاتفك.'),
                               actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('حسناً'))],
                             ),
                           );
@@ -403,7 +417,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         });
                       }
                     },
-              child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('إرسال رابط التأكيد'),
+              child: busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('إرسال رابط التأكيد'),
             ),
           ],
         ),
@@ -433,7 +449,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Container(
       color: colors.bg,
-      child: ListView(
+      child: ReadableWidth(
+          child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Row(
@@ -503,8 +520,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'الدعم',
             icon: Icons.support_agent_outlined,
             children: [
-              Text('هل تواجه مشكلة أو لديك استفسار؟ تواصل معنا مباشرة.',
-                  style: TextStyle(color: colors.textMuted, fontSize: 12)),
+              Text('هل تواجه مشكلة أو لديك استفسار؟ تواصل معنا مباشرة.', style: TextStyle(color: colors.textMuted, fontSize: 12)),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -514,8 +530,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 onPressed: () => launchUrl(Uri.parse(whatsappUrl), mode: LaunchMode.externalApplication),
                 icon: const Icon(Icons.chat_outlined, size: 18, color: kWhatsappText),
-                label: const Text('تواصل مع خدمة العملاء عبر واتساب',
-                    style: TextStyle(color: kWhatsappText, fontWeight: FontWeight.w700)),
+                label: const Text('تواصل مع خدمة العملاء عبر واتساب', style: TextStyle(color: kWhatsappText, fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -550,7 +565,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
         ],
-      ),
+      )),
     );
   }
 }

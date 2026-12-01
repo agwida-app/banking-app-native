@@ -8,6 +8,7 @@ import '../widgets/pay_now_card.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/offers_banner.dart';
+import '../widgets/responsive.dart';
 import '../services/user_service.dart' show accountLabel;
 import 'auth_screen.dart' show whatsappUrl;
 
@@ -115,7 +116,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         child: Stack(
           children: [
             Center(
@@ -196,7 +197,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

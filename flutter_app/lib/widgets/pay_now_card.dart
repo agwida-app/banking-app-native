@@ -9,6 +9,7 @@ import '../services/pay_api.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 import 'price_tag.dart';
+import 'responsive.dart';
 
 /// Subscription card with "Pay now"; the payment happens on the checkout
 /// page. The year is added by the server and the app's subscription listener
@@ -358,14 +359,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> with WidgetsBindingObse
           onPressed: () => Navigator.of(context).pop(_stage == _Stage.paid),
         ),
       ),
-      body: SafeArea(
+      body: ReadableWidth(child: SafeArea(
         top: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 320),
           transitionBuilder: fadeSlideTransition,
           child: KeyedSubtree(key: ValueKey(_stage), child: _body()),
         ),
-      ),
+      )),
     );
   }
 

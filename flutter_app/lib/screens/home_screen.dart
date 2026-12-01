@@ -12,6 +12,7 @@ import '../utils/export_utils.dart';
 import '../widgets/common.dart';
 import '../widgets/offers_banner.dart';
 import '../widgets/pay_now_card.dart';
+import '../widgets/responsive.dart';
 import 'admin_screen.dart';
 import 'client_detail_screen.dart';
 import 'client_form_screen.dart';
@@ -60,6 +61,16 @@ class _HomeScreenState extends State<HomeScreen> {
       const SettingsScreen(),
     ];
 
+    // Computer: a side menu instead of the bottom bar, and no swiping
+    // between tabs (mouse drags would flip pages by accident).
+    final wide = isWide(context);
+    final pageView = PageView(
+      controller: _pageController,
+      physics: wide ? const NeverScrollableScrollPhysics() : null,
+      onPageChanged: (i) => setState(() => navIndex = i),
+      children: [for (final p in pages) _KeepAlive(child: p)],
+    );
+
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
@@ -89,12 +100,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (i) => setState(() => navIndex = i),
-        children: [for (final p in pages) _KeepAlive(child: p)],
-      ),
-      bottomNavigationBar: _BottomNav(index: navIndex, onTap: _selectTab, colors: colors),
+      body: wide
+          ? Row(
+              children: [
+                _SideNav(index: navIndex, onTap: _selectTab, colors: colors),
+                Expanded(child: pageView),
+              ],
+            )
+          : pageView,
+      bottomNavigationBar: wide ? null : _BottomNav(index: navIndex, onTap: _selectTab, colors: colors),
     );
   }
 }
@@ -168,6 +182,57 @@ class _BottomNav extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Computer layout: vertical menu on the right edge (RTL start) with the
+/// same items as the bottom bar.
+class _SideNav extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onTap;
+  final AppColors colors;
+  const _SideNav({required this.index, required this.onTap, required this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 220,
+      decoration: BoxDecoration(color: colors.card, border: Border(left: BorderSide(color: colors.border, width: 0.8))),
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _navSpecs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: i == index ? colors.goldSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onTap(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(i == index ? _navSpecs[i].activeIcon : _navSpecs[i].icon,
+                            size: 22, color: i == index ? colors.primary : colors.textSoft),
+                        const SizedBox(width: 12),
+                        Text(_navSpecs[i].label,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: i == index ? colors.text : colors.textSoft,
+                              fontWeight: i == index ? FontWeight.w800 : FontWeight.w600,
+                            )),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -368,9 +433,12 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
               ),
               ),
             Expanded(
-              child: widget.mode == 'stats'
-                  ? _buildStats(colors, clients, total, booked, pending, sold, totalAmt)
-                  : _buildClients(colors, loading, clients, filtered, bankNames, total, booked, pending, sold),
+              child: ReadableWidth(
+                maxWidth: widget.mode == 'stats' ? 1000 : 1280,
+                child: widget.mode == 'stats'
+                    ? _buildStats(colors, clients, total, booked, pending, sold, totalAmt)
+                    : _buildClients(colors, loading, clients, filtered, bankNames, total, booked, pending, sold),
+              ),
             ),
           ],
         );
@@ -715,12 +783,25 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
                           child:
                               Text(clients.isEmpty ? 'اضغط + لإضافة أول عميل' : 'لا توجد نتائج', style: TextStyle(color: colors.textMuted)),
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, i) =>
-                              FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
-                        ),
+                      : LayoutBuilder(builder: (context, box) {
+                          // Computer: cards in columns instead of one long list.
+                          final cols = (box.maxWidth / 380).floor().clamp(1, 4);
+                          if (cols == 1) {
+                            return ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
+                              itemCount: filtered.length,
+                              itemBuilder: (context, i) =>
+                                  FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
+                            );
+                          }
+                          return GridView.builder(
+                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisExtent: 64),
+                            itemCount: filtered.length,
+                            itemBuilder: (context, i) =>
+                                FadeSlideIn(index: i, animate: _animateRows, child: _clientCard(colors, filtered[i])),
+                          );
+                        }),
             ),
           ],
         ),

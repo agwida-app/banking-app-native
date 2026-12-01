@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
 import '../widgets/currency_switch.dart';
+import '../widgets/responsive.dart';
 import 'ledger_person_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -25,6 +26,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   String search = '';
   bool _animateRows = true;
   LedgerCurrency cur = LedgerCurrency.lyd;
+  /// Computer layout: the person shown in the right-hand pane.
+  String? selectedId;
 
   @override
   void initState() {
@@ -269,7 +272,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             final q = search.trim().toLowerCase();
             final filteredPeople = q.isEmpty ? people : people.where((p) => p.name.toLowerCase().contains(q)).toList();
 
-            return Column(
+            final wide = widget.embedded && isWide(context);
+            final selected = wide ? people.where((p) => p.id == selectedId).firstOrNull : null;
+            final list = Column(
               children: [
                 OfflineBanner(isOffline: isOffline),
                 _header(colors),
@@ -304,8 +309,37 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               : ListView.builder(
                                   padding: EdgeInsets.fromLTRB(16, 4, 16, 100 + MediaQuery.paddingOf(context).bottom),
                                   itemCount: filteredPeople.length,
-                                  itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id))),
+                                  itemBuilder: (context, i) => FadeSlideIn(index: i, animate: _animateRows, child: _personCard(colors, filteredPeople[i], balanceFor(filteredPeople[i].id), wide)),
                                 ),
+                ),
+              ],
+            );
+            if (!wide) return list;
+            // Computer: people on the right, the chosen person's ledger beside.
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: 400, child: Stack(children: [list, _addFab(colors)])),
+                VerticalDivider(width: 1, thickness: 1, color: colors.borderSoft),
+                Expanded(
+                  child: selected == null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.menu_book_outlined, size: 40, color: colors.textMuted.withValues(alpha: 0.5)),
+                              const SizedBox(height: 10),
+                              Text('اختر شخصاً من القائمة لعرض كشف حسابه', style: TextStyle(color: colors.textMuted)),
+                            ],
+                          ),
+                        )
+                      : LedgerPersonScreen(
+                          key: ValueKey('${selected.id}-${cur.code}'),
+                          person: selected,
+                          currency: cur,
+                          embedded: true,
+                          onClosed: () => setState(() => selectedId = null),
+                        ),
                 ),
               ],
             );
@@ -315,6 +349,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
 
     if (widget.embedded) {
+      if (isWide(context)) return Container(color: colors.bg, child: body);
       return Container(color: colors.bg, child: Stack(children: [body, _addFab(colors)]));
     }
 
@@ -330,7 +365,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  Widget _personCard(AppColors colors, LedgerPerson p, double balance) {
+  Widget _personCard(AppColors colors, LedgerPerson p, double balance, [bool wide = false]) {
+    final isSelected = wide && p.id == selectedId;
     final isZero = balance.abs() < 0.005;
     final isPositive = balance > 0;
     final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B));
@@ -339,16 +375,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: colors.card,
+        color: isSelected ? colors.goldSoft : colors.card,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: colors.borderSoft),
+        border: Border.all(color: isSelected ? colors.gold : colors.borderSoft),
         boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 3))],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(13),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LedgerPersonScreen(person: p, currency: cur))),
+          onTap: () => wide
+              ? setState(() => selectedId = p.id)
+              : Navigator.push(context, MaterialPageRoute(builder: (_) => LedgerPersonScreen(person: p, currency: cur))),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             child: Row(

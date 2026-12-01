@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../models/client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/responsive.dart';
 import 'activation_screen.dart' show UserIdentity;
 
 class ClientFormScreen extends StatefulWidget {
@@ -131,7 +132,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(isEdit ? 'تعديل عميل' : 'إضافة عميل'),
       ),
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           ThemedField(label: 'الاسم الكامل *', controller: nameCtrl, colors: colors, hint: 'اسم العميل'),
@@ -224,7 +225,7 @@ class _ClientFormScreenState extends State<ClientFormScreen> {
           const SizedBox(height: 20),
           PrimaryButton(label: 'حفظ', onPressed: _save, colors: colors),
         ],
-      ),
+      )),
     );
   }
 }

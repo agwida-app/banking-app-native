@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/client.dart';
 import '../theme/app_theme.dart';
 import 'client_form_screen.dart';
+import '../widgets/responsive.dart';
 
 class _Row {
   final String label;
@@ -124,7 +125,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: ReadableWidth(child: ListView(
         padding: const EdgeInsets.all(14),
         children: [
           for (final (title, sectionRows) in sections)
@@ -167,7 +168,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               ),
             ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
