@@ -1,6 +1,6 @@
 // File generated manually from the Firebase console config for the
 // agwida-39e21 project (Android app: com.agwida.bankingapp).
-// Regenerate with `flutterfire configure` if iOS/web support is added.
+// Android, iOS and web apps of the Firebase project agwida-39e21.
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
@@ -13,10 +13,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for iOS - '
-          'run `flutterfire configure` to add iOS support.',
-        );
+        return ios;
       default:
         throw UnsupportedError(
           'DefaultFirebaseOptions are not supported for this platform.',
@@ -40,5 +37,15 @@ class DefaultFirebaseOptions {
     messagingSenderId: '464547131895',
     projectId: 'agwida-39e21',
     storageBucket: 'agwida-39e21.firebasestorage.app',
+  );
+
+  // iOS app registered in Firebase (bundle ID com.agwida.bankingapp).
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCJoK4nMMnVYMMZZefM6i_NaCWapP4tWVs',
+    appId: '1:464547131895:ios:024decf6ceff0f33003ef2',
+    messagingSenderId: '464547131895',
+    projectId: 'agwida-39e21',
+    storageBucket: 'agwida-39e21.firebasestorage.app',
+    iosBundleId: 'com.agwida.bankingapp',
   );
 }
