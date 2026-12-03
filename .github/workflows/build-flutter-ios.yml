@@ -1,0 +1,34 @@
+name: Build iOS (App Store)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - claude/build-project-gc5s6p
+    paths:
+      - "flutter_app/ios/**"
+      - ".github/workflows/build-flutter-ios.yml"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version: "3.47.8"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Unsigned for now: proves the iOS app compiles. Signing and upload to
+      # App Store Connect are added once the Apple Developer account exists.
+      # PLAY_STORE=true: store build, no in-app payment (App Store rules).
+      - name: Build iOS release (no code signing)
+        run: flutter build ios --release --no-codesign --dart-define=PLAY_STORE=true
