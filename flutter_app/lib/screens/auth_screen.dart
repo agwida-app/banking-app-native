@@ -134,7 +134,11 @@ class _AuthScreenState extends State<AuthScreen> {
         }
       }
     } on FirebaseAuthException catch (e) {
-      setState(() => err = _errorMessages[e.code] ?? 'حدث خطأ');
+      // Unknown codes keep the code visible so a support screenshot says
+      // what actually failed (e.g. a blocked API key or app check).
+      if (mounted) setState(() => err = _errorMessages[e.code] ?? 'حدث خطأ (${e.code})');
+    } catch (e) {
+      if (mounted) setState(() => err = 'تعذّر تسجيل الدخول، تحقق من اتصالك ثم أعد المحاولة');
     }
     if (mounted) setState(() => loading = false);
   }
