@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum LedgerEntryType { lana, lahom } // لنا / لهم
+enum LedgerEntryType { lana, lahom } // دخول (in, green) / خروج (out, red) — stored names kept for existing data
 
 /// Each expenses entry is in dinars or dollars; the two are kept apart
 /// (separate balances, totals and exports), never mixed or converted.

@@ -88,12 +88,12 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _typeButton(colors, 'لنا', const Color(0xFF1E8E4E), type == LedgerEntryType.lana,
+                      child: _typeButton(colors, 'دخول ⬇', const Color(0xFF1E8E4E), type == LedgerEntryType.lana,
                           () => setSheetState(() => type = LedgerEntryType.lana)),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _typeButton(colors, 'لهم', const Color(0xFFC0392B), type == LedgerEntryType.lahom,
+                      child: _typeButton(colors, 'خروج ⬆', const Color(0xFFC0392B), type == LedgerEntryType.lahom,
                           () => setSheetState(() => type = LedgerEntryType.lahom)),
                     ),
                   ],
@@ -297,7 +297,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
           final isZero = balance.abs() < 0.005;
           final isPositive = balance > 0;
           final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B));
-          final label = isZero ? 'الحساب متصافٍ' : (isPositive ? 'لنا عنده' : 'له عندنا');
+          final label = isZero ? 'الصافي صفر (متعادل)' : (isPositive ? 'صافي الدخول' : 'صافي الخروج');
 
           return Stack(
             children: [
@@ -456,7 +456,7 @@ class _LedgerPersonScreenState extends State<LedgerPersonScreen> {
                   height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: color.withOpacity(0.14), borderRadius: BorderRadius.circular(11)),
-                  child: Text(isLana ? 'لنا' : 'لهم', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11)),
+                  child: Text(isLana ? 'دخول' : 'خروج', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

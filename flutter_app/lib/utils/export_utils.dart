@@ -65,8 +65,8 @@ String _cPurchasedBy(Client c) => c.purchasedBy;
 String _cNotes(Client c) => c.notes;
 
 // ---------- shared look ----------
-// Calm brand colours: navy + gold header, soft green for "لنا", soft red for
-// "لهم" — muted shades, nothing loud.
+// Calm brand colours: navy + gold header, soft green for "دخول", soft red for
+// "خروج" — muted shades, nothing loud.
 const _navy = PdfColor.fromInt(0xFF0E2560);
 const _gold = PdfColor.fromInt(0xFFE1C169);
 const _ink = PdfColor.fromInt(0xFF1F2A44);
@@ -88,8 +88,8 @@ String _today() => _fmtDate(DateTime.now());
 /// Net position label: who the balance is in favour of.
 ({String label, bool? lana}) _net(double lana, double lahom) {
   final net = lana - lahom;
-  if (net.abs() < 0.005) return (label: 'الحساب متصافٍ', lana: null);
-  return net > 0 ? (label: 'الصافي لنا', lana: true) : (label: 'الصافي لهم', lana: false);
+  if (net.abs() < 0.005) return (label: 'الصافي صفر (متعادل)', lana: null);
+  return net > 0 ? (label: 'الصافي: دخول', lana: true) : (label: 'الصافي: خروج', lana: false);
 }
 
 pw.Widget _pdfHeader(String title, {String? subtitle}) => pw.Container(
@@ -187,8 +187,8 @@ pw.Widget _pdfSummary(double lana, double lahom, [LedgerCurrency cur = LedgerCur
     ),
     padding: const pw.EdgeInsets.all(14),
     child: pw.Column(children: [
-      line('إجمالي لنا', lana, _greenText),
-      line('إجمالي لهم', lahom, _redText),
+      line('إجمالي الدخول', lana, _greenText),
+      line('إجمالي الخروج', lahom, _redText),
       pw.SizedBox(height: 8),
       pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -222,8 +222,8 @@ List<List<XCell>> _xlsxSummary(double lana, double lahom, int cols, [LedgerCurre
   List<XCell> pad(List<XCell> r) => [...r, for (var i = r.length; i < cols; i++) const XCell(null, XStyle.normal)];
   return [
     pad([]),
-    pad([XCell('إجمالي لنا (${cur.symbol})', XStyle.sumLabel), XCell(lana, XStyle.sumGreenNum)]),
-    pad([XCell('إجمالي لهم (${cur.symbol})', XStyle.sumLabel), XCell(lahom, XStyle.sumRedNum)]),
+    pad([XCell('إجمالي الدخول (${cur.symbol})', XStyle.sumLabel), XCell(lana, XStyle.sumGreenNum)]),
+    pad([XCell('إجمالي الخروج (${cur.symbol})', XStyle.sumLabel), XCell(lahom, XStyle.sumRedNum)]),
     pad([
       XCell(net.lana == null ? net.label : '${net.label} (${cur.symbol})', net.lana == null ? XStyle.sumNeutral : (net.lana! ? XStyle.sumGreenText : XStyle.sumRedText)),
       net.lana == null ? const XCell(0, XStyle.sumLabel) : XCell((lana - lahom).abs(), net.lana! ? XStyle.sumGreenNum : XStyle.sumRedNum),
@@ -315,7 +315,7 @@ List<XCell> _xlsxEntryRow(LedgerEntry e, {String? name}) {
   return [
     if (name != null) XCell(name, row),
     XCell(_fmtDate(e.date), row),
-    XCell(lana ? 'لنا' : 'لهم', lana ? XStyle.greenTag : XStyle.redTag),
+    XCell(lana ? 'دخول' : 'خروج', lana ? XStyle.greenTag : XStyle.redTag),
     XCell(e.amount, lana ? XStyle.greenNum : XStyle.redNum),
     XCell(e.reason, row),
   ];
@@ -364,7 +364,7 @@ Future<Uint8List> allLedgerPdfBytes(List<LedgerPerson> people, List<LedgerEntry>
       build: (ctx) => [
         _pdfTable(
           headers: ['الاسم', 'التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب'],
-          cells: [for (final e in sorted) [names[e.personId] ?? '—', _fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
+          cells: [for (final e in sorted) [names[e.personId] ?? '—', _fmtDate(e.date), e.type == LedgerEntryType.lana ? 'دخول' : 'خروج', _m(e.amount), e.reason]],
           flex: const [1.6, 1.3, 0.8, 1.4, 2.6],
           emphasis: 2,
           rowBg: [for (final e in sorted) e.type == LedgerEntryType.lana ? _greenBg : _redBg],
@@ -406,7 +406,7 @@ Future<void> exportLedgerPdf(LedgerPerson person, List<LedgerEntry> entries, dou
       build: (ctx) => [
         _pdfTable(
           headers: ['التاريخ', 'النوع', 'المبلغ (${cur.symbol})', 'السبب'],
-          cells: [for (final e in entries) [_fmtDate(e.date), e.type == LedgerEntryType.lana ? 'لنا' : 'لهم', _m(e.amount), e.reason]],
+          cells: [for (final e in entries) [_fmtDate(e.date), e.type == LedgerEntryType.lana ? 'دخول' : 'خروج', _m(e.amount), e.reason]],
           flex: const [1.3, 0.8, 1.4, 3],
           emphasis: 1,
           rowBg: [for (final e in entries) e.type == LedgerEntryType.lana ? _greenBg : _redBg],

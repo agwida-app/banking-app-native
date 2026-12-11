@@ -43,7 +43,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     SharedPreferences.getInstance().then((p) => p.setString(_curKey, c.code)).catchError((_) => false);
   }
 
-  /// Totals of the selected currency: لنا, لهم and who the net is for.
+  /// Totals of the selected currency: money in (دخول), out (خروج) and the net.
   Widget _summary(AppColors colors, List<LedgerEntry> entries) {
     double lana = 0, lahom = 0;
     for (final e in entries) {
@@ -75,11 +75,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       decoration: BoxDecoration(color: colors.card, borderRadius: BorderRadius.circular(13), border: Border.all(color: colors.borderSoft)),
       child: Row(
         children: [
-          cell('إجمالي لنا', lana, green),
+          cell('إجمالي الدخول', lana, green),
           Container(width: 1, height: 30, color: colors.borderSoft),
-          cell('إجمالي لهم', lahom, red),
+          cell('إجمالي الخروج', lahom, red),
           Container(width: 1, height: 30, color: colors.borderSoft),
-          cell(zero ? 'متصافي' : (net > 0 ? 'الصافي لنا' : 'الصافي لهم'), net.abs(), netColor, strong: true),
+          cell(zero ? 'الصافي' : (net > 0 ? 'الصافي (دخول)' : 'الصافي (خروج)'), net.abs(), netColor, strong: true),
         ],
       ),
     );
@@ -389,7 +389,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final isZero = balance.abs() < 0.005;
     final isPositive = balance > 0;
     final color = isZero ? colors.textMuted : (isPositive ? const Color(0xFF1E8E4E) : const Color(0xFFC0392B));
-    final label = isZero ? 'متصافي' : (isPositive ? 'لنا' : 'لهم');
+    final label = isZero ? 'متعادل' : (isPositive ? 'دخول' : 'خروج');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
