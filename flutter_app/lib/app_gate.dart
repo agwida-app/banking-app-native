@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +19,7 @@ import 'services/user_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/common.dart';
 import 'widgets/welcome_overlay.dart';
+import 'utils/web_page.dart';
 import 'services/app_config.dart';
 
 const adminUid = 'yel5HGeqTfXRUmraIzfZK4XVhrS2';
@@ -47,10 +49,24 @@ class _AppGateState extends State<AppGate> {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subSub;
 
+  Future<void> _clearWebCache() async {
+    try {
+      await FirebaseFirestore.instance.terminate();
+      await FirebaseFirestore.instance.clearPersistence();
+    } catch (_) {}
+    reloadPage();
+  }
+
   @override
   void initState() {
     super.initState();
     _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
+      // Web: signing out wipes this browser's copy of the data (shared or
+      // public computers), then reloads into a fresh, signed-out app.
+      if (kIsWeb && u == null && user != null) {
+        _clearWebCache();
+        return;
+      }
       // Always drop the previous user's subscription listener first, so a
       // stale stream can never push state for an account that signed out.
       _subSub?.cancel();

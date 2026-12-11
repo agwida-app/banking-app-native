@@ -10,6 +10,7 @@ import '../models/client.dart';
 import '../theme/app_theme.dart';
 import '../utils/export_utils.dart';
 import '../widgets/common.dart';
+import '../widgets/install_banner.dart';
 import '../widgets/offers_banner.dart';
 import '../widgets/pay_now_card.dart';
 import '../widgets/responsive.dart';
@@ -698,6 +699,7 @@ class _ClientsAndStatsTabState extends State<_ClientsAndStatsTab> {
       children: [
         Column(
           children: [
+            InstallBanner(colors: colors),
             OffersBanner(colors: colors),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
