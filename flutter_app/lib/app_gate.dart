@@ -252,7 +252,11 @@ class _AppGateState extends State<AppGate> {
   }
 
   Widget _screen(AppColors colors) {
-    if (!ready || registrationInProgress.value) {
+    // While an account is being created, keep the sign-up form mounted until
+    // Firebase has actually created it: swapping to the splash right away
+    // threw away the form and its error message (e.g. email already in use),
+    // so a failed sign-up silently landed back on an empty login tab.
+    if (!ready || (registrationInProgress.value && user != null)) {
       return _SplashLoading(key: const ValueKey('splash'), colors: colors);
     }
     if (user != null && !_emailOk) {
